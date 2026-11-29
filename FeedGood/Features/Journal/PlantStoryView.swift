@@ -6,7 +6,13 @@ struct PlantStoryView: View {
     @Query private var careEvents: [CareEvent]
     @Query private var journalEntries: [JournalEntry]
     @Query private var quietPeriodSnapshots: [QuietPeriodTaskSnapshot]
+    @Query private var plantCheckIns: [PlantCheckIn]
+    @Environment(\\.modelContext) private var modelContext
     @State private var adding = false
+    @State private var addingCheckIn = false
+    @State private var editingCheckIn: PlantCheckIn?
+    @State private var deletingCheckIn: PlantCheckIn?
+    @State private var checkInError: String?
     @State private var editing: JournalEntry?
 
     private var items: [PlantStoryItem] {
@@ -14,7 +20,8 @@ struct PlantStoryView: View {
             plantID: plant.id,
             careEvents: careEvents,
             journalEntries: journalEntries,
-            quietPeriodSnapshots: quietPeriodSnapshots
+            quietPeriodSnapshots: quietPeriodSnapshots,
+            plantCheckIns: plantCheckIns
         )
     }
 
@@ -67,6 +74,27 @@ struct PlantStoryView: View {
                         Text(snapshot.taskTitleSnapshot).font(.subheadline.weight(.medium))
                         Text(quietPeriodDescription(snapshot))
                             .font(.callout).foregroundStyle(.secondary)
+                    case .checkIn(let checkIn):
+                        Text(checkIn.displaySignLabels.joined(separator: " · "))
+                            .font(.subheadline.weight(.medium))
+                            .accessibilityIdentifier("story.checkIn.signs.\\(checkIn.id)")
+                        if let photo = checkIn.photoData {
+                            PlantPhotoView(photoData: photo)
+                                .frame(height: 190)
+                                .clipped()
+                                .accessibilityLabel("Plant check-in photo")
+                        }
+                        if !checkIn.note.isEmpty {
+                            Text(checkIn.note).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if checkIn.unknownSignRawValues.isEmpty {
+                            Button("Edit check-in") { editingCheckIn = checkIn }
+                                .font(.callout)
+                                .accessibilityIdentifier("story.checkIn.edit.\\(checkIn.id)")
+                        }
+                        Button("Delete check-in", role: .destructive) { deletingCheckIn = checkIn }
+                            .font(.callout)
+                            .accessibilityIdentifier("story.checkIn.delete.\\(checkIn.id)")
                     }
                 }
                 .padding(.vertical, 6)
@@ -78,9 +106,37 @@ struct PlantStoryView: View {
         .scrollContentBackground(.hidden)
         .background(FeedGoodTheme.background)
         .feedGoodHeader("Plant story")
-        .toolbar { Button("Add observation", systemImage: "plus") { adding = true }.accessibilityIdentifier("story.add") }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Add observation", systemImage: "plus") { adding = true }
+                    .accessibilityIdentifier("story.add")
+                if plant.archivedAt == nil {
+                    Button("Add check-in", systemImage: "leaf") { addingCheckIn = true }
+                        .accessibilityIdentifier("story.addCheckIn")
+                }
+            }
+        }
         .sheet(isPresented: $adding) { JournalEditor(plants: [plant]) }
         .sheet(item: $editing) { JournalEditor(plants: [plant], entry: $0) }
+        .sheet(isPresented: $addingCheckIn) { PlantCheckInEditor(plant: plant) }
+        .sheet(item: $editingCheckIn) { PlantCheckInEditor(plant: plant, checkIn: $0) }
+        .confirmationDialog("Delete this plant check-in? This can't be undone.", isPresented: Binding(get: { deletingCheckIn != nil }, set: { if !$0 { deletingCheckIn = nil } }), titleVisibility: .visible) {
+            Button("Delete check-in", role: .destructive) {
+                guard let checkIn = deletingCheckIn else { return }
+                do {
+                    try PlantCheckInStore.delete(checkIn, in: modelContext)
+                    deletingCheckIn = nil
+                } catch {
+                    deletingCheckIn = nil
+                    checkInError = "Couldn't delete this check-in. It has been kept. Try again."
+                }
+            }
+        }
+        .alert("Plant check-in", isPresented: Binding(get: { checkInError != nil }, set: { if !$0 { checkInError = nil } })) {
+            Button("OK") { checkInError = nil }
+        } message: {
+            Text(checkInError ?? "")
+        }
     }
 
     private func kindLabel(_ item: PlantStoryItem) -> String {
@@ -91,6 +147,7 @@ struct PlantStoryView: View {
         case .journal(let entry):
             if let change = entry.changeKind { return "Plant change: \(change.title)" }
             return entry.milestone?.title ?? "Journal observation"
+        case .checkIn: return "Plant check-in · observation"
         case .quietPeriod(let snapshot):
             switch snapshot.membershipStatusRaw {
             case QuietPeriodMembershipStatus.removed.rawValue: return "Quiet Period · removed task"
@@ -113,6 +170,7 @@ struct PlantStoryView: View {
             if entry.changeKind != nil { return "arrow.triangle.2.circlepath" }
             return entry.milestone == nil ? "book.closed" : "sparkle"
         case .quietPeriod: return "pause.circle"
+        case .checkIn: return "leaf"
         }
     }
 
