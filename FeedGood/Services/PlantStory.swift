@@ -9,10 +9,10 @@ enum PlantStoryItem: Identifiable {
 
     var id: String {
         switch self {
-        case .care(let event): return "care.\\(event.id.uuidString)"
-        case .journal(let entry): return "journal.\\(entry.id.uuidString)"
-        case .quietPeriod(let snapshot): return "quiet-period.\\(snapshot.id.uuidString)"
-        case .checkIn(let checkIn): return "check-in.\\(checkIn.id.uuidString)"
+        case .care(let event): return "care.\(event.id.uuidString)"
+        case .journal(let entry): return "journal.\(entry.id.uuidString)"
+        case .quietPeriod(let snapshot): return "quiet-period.\(snapshot.id.uuidString)"
+        case .checkIn(let checkIn): return "check-in.\(checkIn.id.uuidString)"
         }
     }
     var date: Date {
