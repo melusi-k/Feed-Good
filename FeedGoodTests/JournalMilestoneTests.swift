@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct JournalMilestoneTests {
-    private var schema: Schema { Schema(versionedSchema: FeedGoodSchemaV6.self) }
+    private var schema: Schema { Schema(versionedSchema: FeedGoodSchemaV7.self) }
     private func memory() throws -> ModelContainer { try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)) }
 
     @Test func milestoneOnlyDraftCanSaveEditAndClearWithoutChangingNote() throws {
@@ -34,7 +34,7 @@ struct JournalMilestoneTests {
         let entries = try context.fetch(FetchDescriptor<JournalEntry>())
         let data = try JournalArchive.export(plants: [plant], entries: entries)
         let archive = try JSONDecoder().decode(JournalArchive.self, from: data)
-        #expect(archive.version == 5)
+        #expect(archive.version == 6)
         #expect(archive.entries.first?.milestoneRaw == "repotting")
         let destination = try memory(); let recovery = ModelContext(destination)
         #expect(try JournalArchive.recover(data, context: recovery) == 1)
@@ -54,6 +54,8 @@ struct JournalMilestoneTests {
         let exported = try JournalArchive.export(plants: [plant], entries: [entry])
         var object = try #require(JSONSerialization.jsonObject(with: exported) as? [String: Any])
         object["version"] = 1
+        // A genuine v1 archive predates the v6-only check-in payload.
+        object.removeValue(forKey: "plantCheckIns")
         var records = try #require(object["entries"] as? [[String: Any]])
         records[0].removeValue(forKey: "milestoneRaw"); object["entries"] = records
         let legacy = try JSONSerialization.data(withJSONObject: object)
@@ -75,10 +77,17 @@ struct JournalMilestoneTests {
         let destination = try memory(); let recovery = ModelContext(destination)
         #expect(throws: (any Error).self) { try JournalArchive.recover(JSONEncoder().encode(archive), context: recovery) }
         #expect(try recovery.fetch(FetchDescriptor<Plant>()).isEmpty)
-        archive.entries[0].milestoneRaw = "newLeaf"; archive.version = 1
-        #expect(throws: (any Error).self) { try archive.validate() }
+        // A v1 archive cannot contain a milestone, but the same record is valid in v6.
+        var legacyObject = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(archive)) as? [String: Any])
+        legacyObject["version"] = 1
+        legacyObject.removeValue(forKey: "plantCheckIns")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyObject)
+        let mislabelledV1 = try JSONDecoder().decode(JournalArchive.self, from: legacyData)
+        #expect(throws: JournalArchiveError.invalidRecord) { try mislabelledV1.validate() }
+
+        archive.entries[0].milestoneRaw = "newLeaf"
         archive.version = 6
-        #expect(throws: (any Error).self) { try archive.validate() }
+        try archive.validate()
     }
 
     @Test func milestonePersistsAfterDiskReopen() throws {
