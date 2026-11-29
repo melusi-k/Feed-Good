@@ -5,8 +5,8 @@ import PhotosUI
 /// Structured observation capture. This is deliberately separate from JournalEditor:
 /// a check-in is not a free-form journal entry or a care completion.
 struct PlantCheckInEditor: View {
-    @Environment(\\.modelContext) private var context
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
 
     let plant: Plant
     var checkIn: PlantCheckIn?
@@ -32,7 +32,7 @@ struct PlantCheckInEditor: View {
                     DatePicker("Observation date", selection: $draft.observedAt, displayedComponents: [.date, .hourAndMinute])
                     ForEach(PlantCheckInSign.allCases) { sign in
                         Toggle(sign.title, isOn: signBinding(for: sign))
-                            .accessibilityIdentifier("checkIn.sign.\\(sign.rawValue)")
+                            .accessibilityIdentifier("checkIn.sign.\(sign.rawValue)")
                     }
                     Text("Choose the signs you can observe. This records what you noticed; it does not diagnose the plant.")
                         .font(.caption)
