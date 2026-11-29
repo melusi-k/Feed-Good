@@ -9,6 +9,7 @@ struct PlantDetailView: View {
     let plant: Plant
 
     @State private var showingEditor = false
+    @State private var showingCheckInEditor = false
     @State private var showingDeleteConfirmation = false
     @State private var showingArchiveConfirmation = false
     @State private var showingRestoreConfirmation = false
@@ -80,6 +81,13 @@ struct PlantDetailView: View {
                 .accessibilityIdentifier("plantDetail.insights")
 
                 if plant.archivedAt == nil {
+                    Button {
+                        showingCheckInEditor = true
+                    } label: {
+                        Label("Add plant check-in", systemImage: "leaf")
+                    }
+                    .accessibilityIdentifier("plantDetail.addCheckIn")
+
                     NavigationLink { CareRoutineReviewView(plant: plant) } label: {
                         Label("Review care routine", systemImage: "calendar.badge.clock")
                     }
@@ -160,6 +168,9 @@ struct PlantDetailView: View {
         }
         .sheet(isPresented: $showingEditor) {
             EditPlantView(plant: plant)
+        }
+        .sheet(isPresented: $showingCheckInEditor) {
+            PlantCheckInEditor(plant: plant)
         }
         .alert("Delete \(plant.name)?", isPresented: $showingDeleteConfirmation) {
             Button("Delete", role: .destructive) { deletePlant() }
