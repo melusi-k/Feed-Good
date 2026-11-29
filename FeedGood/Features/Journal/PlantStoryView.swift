@@ -7,7 +7,7 @@ struct PlantStoryView: View {
     @Query private var journalEntries: [JournalEntry]
     @Query private var quietPeriodSnapshots: [QuietPeriodTaskSnapshot]
     @Query private var plantCheckIns: [PlantCheckIn]
-    @Environment(\\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var modelContext
     @State private var adding = false
     @State private var addingCheckIn = false
     @State private var editingCheckIn: PlantCheckIn?
@@ -77,7 +77,7 @@ struct PlantStoryView: View {
                     case .checkIn(let checkIn):
                         Text(checkIn.displaySignLabels.joined(separator: " · "))
                             .font(.subheadline.weight(.medium))
-                            .accessibilityIdentifier("story.checkIn.signs.\\(checkIn.id)")
+                            .accessibilityIdentifier("story.checkIn.signs.\(checkIn.id)")
                         if let photo = checkIn.photoData {
                             PlantPhotoView(photoData: photo)
                                 .frame(height: 190)
@@ -90,11 +90,11 @@ struct PlantStoryView: View {
                         if checkIn.unknownSignRawValues.isEmpty {
                             Button("Edit check-in") { editingCheckIn = checkIn }
                                 .font(.callout)
-                                .accessibilityIdentifier("story.checkIn.edit.\\(checkIn.id)")
+                                .accessibilityIdentifier("story.checkIn.edit.\(checkIn.id)")
                         }
                         Button("Delete check-in", role: .destructive) { deletingCheckIn = checkIn }
                             .font(.callout)
-                            .accessibilityIdentifier("story.checkIn.delete.\\(checkIn.id)")
+                            .accessibilityIdentifier("story.checkIn.delete.\(checkIn.id)")
                     }
                 }
                 .padding(.vertical, 6)
