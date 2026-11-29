@@ -8,7 +8,7 @@ struct PlantStoryTests {
     private func memory() throws -> ModelContainer {
         let schema = Schema([
             Plant.self, CareTask.self, CareEvent.self, JournalEntry.self,
-            QuietPeriod.self, QuietPeriodTaskSnapshot.self
+            QuietPeriod.self, QuietPeriodTaskSnapshot.self, PlantCheckIn.self
         ])
         return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
