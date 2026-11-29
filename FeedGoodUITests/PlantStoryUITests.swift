@@ -97,17 +97,17 @@ final class PlantStoryUITests: XCTestCase {
         let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.edit.")).firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         edit.tap()
-        let editNote = app.descendants(matching: .any)["checkIn.note"].firstMatch
-        XCTAssertTrue(editNote.waitForExistence(timeout: 5))
-        editNote.tap()
-        editNote.typeText(" after a closer look")
+        let wilting = app.descendants(matching: .any)["checkIn.sign.wilting"].firstMatch
+        XCTAssertTrue(wilting.waitForExistence(timeout: 5))
+        wilting.tap()
         app.buttons["checkIn.save"].tap()
-        XCTAssertTrue(app.staticTexts["A few lower leaves look pale after a closer look"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Yellowing · Wilting"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["A few lower leaves look pale"].exists)
 
         let delete = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.delete.")).firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
-        app.buttons["Delete check-in"].tap()
+        app.buttons.matching(identifier: "Delete check-in").lastMatch.tap()
         XCTAssertFalse(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 2))
     }
 
