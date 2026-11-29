@@ -62,4 +62,53 @@ final class PlantStoryUITests: XCTestCase {
         image.name = "SIMULATOR - Plant story combines care and journal"
         image.lifetime = .keepAlways; add(image)
     }
+    func testPlantCheckInCanBeCapturedEditedAndDeletedFromStory() {
+        let app = XCUIApplication()
+        app.launchArguments = ["FEEDGOOD_UI_TESTING"]
+        app.launch()
+        app.tabBars.buttons["My Plants"].tap()
+        app.buttons["plants.add"].tap()
+        let name = app.textFields["plants.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Check-in fern")
+        app.buttons["plants.save"].tap()
+
+        let plantRow = app.descendants(matching: .any)["plants.row.Check-in fern"]
+        XCTAssertTrue(plantRow.waitForExistence(timeout: 5))
+        plantRow.tap()
+        app.buttons["plantDetail.addCheckIn"].tap()
+
+        let yellowing = app.descendants(matching: .any)["checkIn.sign.yellowing"].firstMatch
+        XCTAssertTrue(yellowing.waitForExistence(timeout: 5))
+        yellowing.tap()
+        let note = app.descendants(matching: .any)["checkIn.note"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        note.typeText("A few lower leaves look pale")
+        app.buttons["checkIn.save"].tap()
+
+        app.buttons["plantDetail.journal"].tap()
+        app.buttons["journal.story"].tap()
+        XCTAssertTrue(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Yellowing"].exists)
+        XCTAssertTrue(app.staticTexts["A few lower leaves look pale"].exists)
+
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.edit.")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+        let editNote = app.descendants(matching: .any)["checkIn.note"].firstMatch
+        XCTAssertTrue(editNote.waitForExistence(timeout: 5))
+        editNote.tap()
+        editNote.typeText(" after a closer look")
+        app.buttons["checkIn.save"].tap()
+        XCTAssertTrue(app.staticTexts["A few lower leaves look pale after a closer look"].waitForExistence(timeout: 5))
+
+        let delete = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.delete.")).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        app.buttons["Delete check-in"].tap()
+        XCTAssertFalse(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 2))
+    }
+
 }
