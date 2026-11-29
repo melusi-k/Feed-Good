@@ -357,7 +357,10 @@ struct QuietPeriodArchiveTests {
         var legacy = try JSONDecoder().decode(JournalArchive.self, from: exported)
         legacy.version = 3
         legacy.careOpportunities = nil
-        let data = try JSONEncoder().encode(legacy)
+        // A genuine v3 archive predates the v6-only check-in payload.
+        var legacyObject = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        legacyObject.removeValue(forKey: "plantCheckIns")
+        let data = try JSONSerialization.data(withJSONObject: legacyObject)
 
         let destination = try memory()
         let recovery = ModelContext(destination)
