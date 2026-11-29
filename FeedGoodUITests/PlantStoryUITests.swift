@@ -107,7 +107,7 @@ final class PlantStoryUITests: XCTestCase {
         let delete = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.delete.")).firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
-        app.buttons.matching(identifier: "Delete check-in").lastMatch.tap()
+        app.buttons.matching(identifier: "Delete check-in").element(boundBy: 1).tap()
         XCTAssertFalse(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 2))
     }
 
