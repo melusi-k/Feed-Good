@@ -94,8 +94,8 @@ No feature-level charge. Garden Profile is part of the free, local-first initial
 7. Verify avatar default, Photos selection, square crop/circular rendering, replacement, removal, persistence after relaunch, and preservation of the previous avatar on cancellation/failure.
 8. Verify camera capture on a supported physical device, plus denied/restricted permission and camera-unavailable behavior. Confirm Photos selection remains available in those states.
 9. Verify full-garden archive export/recovery behavior for the avatar and backward compatibility with existing archive versions; disclose any intentional exclusion.
-7. Record VoiceOver and physical-device verification separately from automated CI.
-8. Release with the core app only after the acceptance criteria and repository merge requirements are satisfied.
+10. Record VoiceOver and physical-device verification separately from automated CI.
+11. Release with the core app only after the acceptance criteria and repository merge requirements are satisfied.
 
 ## 10. Replaces
 
