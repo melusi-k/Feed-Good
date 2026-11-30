@@ -13,6 +13,7 @@ Give people a calm, trustworthy overview of their garden and a consistent route 
 - A plant owner wants a quick overview of how many plants they look after and the care and journal activity recorded for those plants.
 - A user wants to revisit the species and notes they have already saved without opening each plant profile individually.
 - A user wants to reach appearance and journal archive settings from a predictable place.
+- A user wants to personalise the shared Profile with a picture selected from Photos or captured with the device camera.
 - A user opens Profile from whichever top-level tab they are using and expects the same experience.
 - A user dismisses Profile and expects to return to the same tab and navigation context.
 
@@ -39,12 +40,16 @@ Give people a calm, trustworthy overview of their garden and a consistent route 
 - Show a Growing context destination that lists each saved plant's name, species when present, and notes. Empty notes receive a neutral placeholder; an empty garden receives an explanatory empty state.
 - Provide a route to the existing Settings tab. Appearance and journal archive tools remain in Settings; care reminders remain managed in each plant's care routine.
 - Keep the Profile action on tab roots only. Do not add it to pushed plant/detail screens.
-- Keep the experience local-first and read-only. Profile must not create an account, invent a personal identity, or write duplicate garden data.
+- Keep garden summaries and Growing context read-only. Profile may persist the user's explicitly selected personal avatar as a separate local profile preference; it must not create an account or write duplicate garden data.
+- Let users choose an avatar from the system Photos picker or take a new photo using the device camera. Present a square crop, displayed as a circle; allow replacement and removal.
+- Request camera permission only after the user chooses Take photo. Photos selection must use the system picker without broad photo-library permission. Camera denial/unavailability must not block Photos selection or access to an existing avatar.
+- Store the prepared avatar locally and independently from Plant profile photos and JournalEntry photos. Preserve the existing avatar on cancellation, invalid image data or any failed preparation/save operation.
+- Define avatar inclusion or explicit exclusion in the versioned full-garden export/recovery contract before release. Existing archives must remain importable; do not imply that plant profile-photo archive support includes the personal avatar.
 
 ## 5. Out of scope
 
 - Account creation, sign-in, cloud sync, shared gardens or remote profiles.
-- Personal name, avatar/photo, birthday, account creation date or other identity fields.
+- Personal name, birthday, account creation date or other identity fields. The optional local avatar is in scope; account identity is not.
 - Streaks, badges, scores, completion percentages or other progress claims without an approved definition and reliable source data.
 - Structured global growing preferences or a new garden-setup editor. Existing plant species and notes are presented as-is.
 - Global reminder preferences; reminder controls remain with plant care routines until a separate product decision.
@@ -56,6 +61,7 @@ Give people a calm, trustworthy overview of their garden and a consistent route 
 - Profile toolbar action on the Today, My Plants, Journal and Settings tab roots.
 - Shared Profile sheet with native navigation title, Done action and native swipe dismissal.
 - Garden summary statistics.
+- Optional personal profile picture with Photos-library selection, camera capture, square crop/circular display, replace and remove actions.
 - Growing context list and its empty state.
 - Navigation from Profile to the existing Settings tab.
 - Light and dark appearances, supported iPhone widths, Dynamic Type and VoiceOver.
@@ -69,7 +75,10 @@ No feature-level charge. Garden Profile is part of the free, local-first initial
 - Display only values derived from existing records; do not infer care quality, plant health, user identity or progress.
 - Clearly label the three counts and ensure they describe records, not recommendations or achievements.
 - Do not silently modify, delete, duplicate or migrate plant, care or journal records.
-- Keep garden content on-device. Do not transmit profile details, notes or photos.
+- Keep garden content and the personal avatar on-device. Do not transmit profile details, notes or photos.
+- Request camera access only for a user-initiated capture; viewing/removing an existing avatar and selecting from Photos must not require camera permission. Use the system Photos picker rather than broad library access.
+- Treat the personal avatar as distinct from plant profile photos and journal photos. Export/recovery behavior must be explicit, versioned where applicable, tested for round-trip and backward compatibility, and accurately disclosed in the export UI.
+- Failed or cancelled selection/capture/crop/save must never silently replace or erase an existing avatar.
 - Keep the Settings route and existing care-reminder management discoverable and avoid misleading users into believing reminders are globally controlled here.
 - Ensure labels, reading order, contrast, touch targets and text scaling support accessibility.
 - Empty and missing values must be described neutrally, without guilt or shame.
@@ -82,8 +91,11 @@ No feature-level charge. Garden Profile is part of the free, local-first initial
 4. Verify Done and swipe dismissal preserve the selected tab and Settings routing selects the existing Settings tab.
 5. Run the repository's build-and-test workflow on the exact final PR head SHA; confirm both Swift Testing unit tests and XCTest UI tests are discovered and executed.
 6. Inspect retained simulator screenshots in light and dark appearance, including empty and populated states, narrow widths and larger Dynamic Type.
-7. Record VoiceOver and physical-device verification separately from automated CI.
-8. Release with the core app only after the acceptance criteria and repository merge requirements are satisfied.
+7. Verify avatar default, Photos selection, square crop/circular rendering, replacement, removal, persistence after relaunch, and preservation of the previous avatar on cancellation/failure.
+8. Verify camera capture on a supported physical device, plus denied/restricted permission and camera-unavailable behavior. Confirm Photos selection remains available in those states.
+9. Verify full-garden archive export/recovery behavior for the avatar and backward compatibility with existing archive versions; disclose any intentional exclusion.
+10. Record VoiceOver and physical-device verification separately from automated CI.
+11. Release with the core app only after the acceptance criteria and repository merge requirements are satisfied.
 
 ## 10. Replaces
 
@@ -100,8 +112,9 @@ Reconciled against the Profile implementation and test changes in PR #41 on 2026
 - **The summary is derived, not persisted.** It reads existing `Plant`, `CareEvent` and `JournalEntry` records and filters care/journal records to plants in the current garden query.
 - **Growing context is read-only.** It surfaces each plant's existing name, species and notes; it does not introduce a new growing-context model.
 - **Settings remains authoritative.** Appearance and journal archive stay in Settings; care reminders remain part of each plant's care routine.
-- **No identity or progress is invented.** No account date, personal name/photo, streak or reminder status is displayed.
-- **No schema or archive changes are part of this feature.**
+- **No account identity is introduced.** No account date, personal name or remote profile is displayed. A user-selected local avatar is permitted and optional.
+- **Avatar is a separate local preference.** It is not a Plant ProfilePhoto or JournalEntry photo and must not be attached to a plant or journal record.
+- **Archive behavior is an explicit delivery decision.** The personal avatar must either be included through an explicitly versioned full-garden archive change with backward-compatible import and round-trip tests, or clearly excluded in export/recovery disclosures. Existing archive compatibility must be preserved.
 
 ### Still to verify before release
 
@@ -109,6 +122,7 @@ Reconciled against the Profile implementation and test changes in PR #41 on 2026
 - Retained simulator screenshots must be inspected for all four roots, empty/populated Profile, and light/dark appearance.
 - Larger Dynamic Type, VoiceOver order/labels, narrow widths and longer notes need explicit simulator/device verification.
 - UI automation verifies the shared entry points, Done/swipe dismissal, Settings route, dark appearance, empty-garden counts, a populated plant count, Growing context name/species/notes and pushed-page scope. Care-event and journal-entry counts are also directly asserted for linked records in the summary unit test. The UI test exposes stable accessibility identifiers for the optional species and notes fields.
+- Personal profile picture extension approved 2026-11-30 and tracked in [#188](https://github.com/melusi-k/Feed-Good/issues/188): Photos library and camera sources; square crop displayed as a circle. Camera permission is requested only on explicit capture; avatar remains local and independent of plant/journal media. Archive compatibility is a release acceptance gate in #188.
 
 ## 12. Delivery tracking
 
