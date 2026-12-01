@@ -92,7 +92,11 @@ enum ProfileAvatarService {
             throw ProfileAvatarError.unreadableImage
         }
         let outputSize = CGSize(width: outputDimension, height: outputDimension)
-        let renderer = UIGraphicsImageRenderer(size: outputSize)
+        // Scale 1 keeps the stored JPEG exactly outputDimension pixels square on
+        // every device; the default renderer scale would multiply it (3x -> 1536).
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: outputSize, format: format)
         let scaled = renderer.image { _ in
             UIImage(cgImage: cropped).draw(in: CGRect(origin: .zero, size: outputSize))
         }
