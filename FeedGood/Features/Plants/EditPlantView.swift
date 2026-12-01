@@ -94,6 +94,7 @@ struct EditPlantView: View {
                         } label: {
                             HStack {
                                 Text(tag.name).foregroundStyle(.primary)
+                                    .lineLimit(1)
                                 Spacer()
                                 if assignedTagIDs.contains(tag.id) { Image(systemName: "checkmark").foregroundStyle(FeedGoodTheme.leaf) }
                             }
@@ -103,6 +104,7 @@ struct EditPlantView: View {
                     ForEach(pendingTagNames, id: \.self) { name in
                         HStack {
                             Text(name)
+                                .lineLimit(1)
                             Spacer()
                             Button("Remove", role: .destructive) { pendingTagNames.removeAll { $0 == name } }
                                 .accessibilityIdentifier("editPlant.pendingTagRemove.\(name)")

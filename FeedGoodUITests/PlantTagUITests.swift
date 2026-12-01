@@ -70,4 +70,28 @@ final class PlantTagUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["plants.tagFilter"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["plants.row.Plain fern"].exists)
     }
+
+    func testLongTagNamesStayReadableInChipsAndRows() {
+        let app = XCUIApplication()
+        app.launchArguments = ["FEEDGOOD_UI_TESTING"]
+        app.launch()
+        makePlant(app, "Long tag palm")
+        let longTag = "East balcony shelves with bright indirect morning light"
+        assignTag(app, plant: "Long tag palm", tag: longTag)
+        // The chip exists but stays bounded instead of pushing the row wide.
+        let chip = app.buttons["plants.tagFilter.\(longTag)"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(chip.frame.width, 230)
+        // The plant row keeps its tag line.
+        XCTAssertTrue(app.descendants(matching: .any)["plants.tags.Long tag palm"].exists)
+        // Filtering and clear still work with the long name.
+        chip.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["plants.row.Long tag palm"].waitForExistence(timeout: 5))
+        let clear = app.buttons["plants.tagFilter.clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5)); clear.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["plants.row.Long tag palm"].exists)
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "SIMULATOR - Long tag name stays readable"
+        image.lifetime = .keepAlways; add(image)
+    }
 }
