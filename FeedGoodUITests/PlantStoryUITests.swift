@@ -88,7 +88,17 @@ final class PlantStoryUITests: XCTestCase {
         note.typeText("A few lower leaves look pale")
         app.buttons["checkIn.save"].tap()
 
-        app.buttons["plantDetail.journal"].tap()
+        // After the check-in sheet dismisses, XCTest's implicit scroll-to-visible can
+        // return a {-1, -1} hit point for this nested button. Explicitly scroll the
+        // detail view until the row is on-screen, as in the combined-story test above.
+        let journalButton = app.buttons["plantDetail.journal"]
+        XCTAssertTrue(journalButton.waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            if journalButton.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(journalButton.isHittable, "The Plant journal button should be visible before tapping.")
+        journalButton.tap()
         app.buttons["journal.story"].tap()
         XCTAssertTrue(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Yellowing"].exists)
