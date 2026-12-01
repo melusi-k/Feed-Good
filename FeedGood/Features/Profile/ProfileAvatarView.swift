@@ -60,10 +60,10 @@ struct ProfileAvatarView: View {
             .ignoresSafeArea()
         }
         .sheet(isPresented: Binding(get: { sourceImage != nil }, set: { if $0 == false { sourceImage = nil } })) {
-            if let sourceImage {
+            if let image = sourceImage {
                 AvatarCropView(
-                    image: sourceImage,
-                    onSave: { crop, viewport in saveAvatar(from: sourceImage, crop: crop, viewport: viewport) },
+                    image: image,
+                    onSave: { crop, viewport in saveAvatar(from: image, crop: crop, viewport: viewport) },
                     onCancel: { sourceImage = nil }
                 )
             }
