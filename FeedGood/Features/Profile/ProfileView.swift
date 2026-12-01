@@ -10,7 +10,6 @@ struct ProfileView: View {
     @Query private var journalEntries: [JournalEntry]
     @Query(sort: \CareOpportunity.effectiveDueAt) private var careOpportunities: [CareOpportunity]
     @Query private var quietPeriods: [QuietPeriod]
-    @ScaledMetric(relativeTo: .largeTitle) private var portraitSize = 84
     let openSettings: () -> Void
 
     private var summary: GardenProfileSummary {
@@ -74,10 +73,7 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 12) {
-                        Image(systemName: "person.crop.circle")
-                            .font(.system(size: portraitSize, weight: .regular))
-                            .foregroundStyle(FeedGoodTheme.leaf)
-                            .accessibilityHidden(true)
+                        ProfileAvatarView()
                         Text("Your garden")
                             .font(.largeTitle.bold())
                             .fontDesign(.serif)
