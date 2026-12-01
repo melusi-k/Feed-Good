@@ -49,6 +49,16 @@ final class ProfileAvatarUITests: XCTestCase {
         let remove = app.buttons["profile.avatar.remove"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.tap()
+        // Removal is gated behind a confirmation; cancel keeps the picture.
+        let cancel = app.buttons["profile.avatar.remove.cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(app.images["profile.avatar.image"].exists)
+        menu.tap()
+        app.buttons["profile.avatar.remove"].tap()
+        let confirm = app.buttons["profile.avatar.remove.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
         XCTAssertTrue(app.images["profile.avatar.image"].waitForNonExistence(timeout: 5))
         // The default returns and the menu stays usable.
         XCTAssertTrue(app.buttons["profile.avatar.menu"].waitForExistence(timeout: 5))
