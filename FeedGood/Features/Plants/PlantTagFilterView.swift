@@ -11,16 +11,22 @@ struct PlantTagFilterView: View {
         if tags.isEmpty == false {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(tags.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { tag in
+                    // Ordering uses the pre-folded normalizedName key: a plain
+                    // compare stays cheap when a large collection re-renders.
+                    ForEach(tags.sorted { $0.normalizedName < $1.normalizedName }) { tag in
                         Button {
                             if selectedTagIDs.contains(tag.id) { selectedTagIDs.remove(tag.id) } else { selectedTagIDs.insert(tag.id) }
                         } label: {
                             Text(tag.name)
                                 .font(.callout)
+                                .lineLimit(1)
                                 .padding(.horizontal, 12).padding(.vertical, 6)
                                 .background(selectedTagIDs.contains(tag.id) ? FeedGoodTheme.leaf.opacity(0.25) : FeedGoodTheme.background)
                                 .clipShape(Capsule())
                                 .overlay(Capsule().stroke(FeedGoodTheme.leaf, lineWidth: 1))
+                                // Long tag names truncate instead of growing a
+                                // chip past the readable filter row.
+                                .frame(maxWidth: 220)
                         }
                         .accessibilityIdentifier("plants.tagFilter.\(tag.name)")
                     }
@@ -56,10 +62,12 @@ struct ManageTagsView: View {
                 ContentUnavailableView("No tags yet", systemImage: "tag", description: Text("Add tags from a plant's Edit screen. They stay on this device."))
             }
             ForEach(tags) { tag in
+                let plantCount = (tag.plants ?? []).count
                 HStack {
                     VStack(alignment: .leading) {
                         Text(tag.name)
-                        Text("\((tag.plants ?? []).count) plant\((tag.plants ?? []).count == 1 ? "" : "s")")
+                            .lineLimit(1)
+                        Text("\(plantCount) plant\(plantCount == 1 ? "" : "s")")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
