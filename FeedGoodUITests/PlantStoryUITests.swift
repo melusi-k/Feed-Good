@@ -88,9 +88,15 @@ final class PlantStoryUITests: XCTestCase {
         note.typeText("A few lower leaves look pale")
         app.buttons["checkIn.save"].tap()
 
-        // After the check-in sheet dismisses, XCTest's implicit scroll-to-visible can
-        // return a {-1, -1} hit point for this nested button. Explicitly scroll the
-        // detail view until the row is on-screen, as in the combined-story test above.
+        // The check-in editor sheet dismisses with an animation. While it still covers
+        // the detail view, the journal row exists in the tree with a frame but has no
+        // hittable point, and swipes land on the sheet instead of the list. Wait for
+        // the editor to be fully gone before scrolling to the row.
+        XCTAssertTrue(app.buttons["checkIn.save"].waitForNonExistence(timeout: 5), "The check-in editor should be dismissed after saving.")
+
+        // XCTest's implicit scroll-to-visible can return a {-1, -1} hit point for this
+        // nested button. Explicitly scroll the detail view until the row is on-screen,
+        // as in the combined-story test above.
         let journalButton = app.buttons["plantDetail.journal"]
         XCTAssertTrue(journalButton.waitForExistence(timeout: 5))
         for _ in 0..<5 {
