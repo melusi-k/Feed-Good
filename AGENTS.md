@@ -42,6 +42,8 @@ You are a senior iOS engineer specializing in SwiftUI and SwiftData. Code must f
 - Use `Button`, not `onTapGesture()`, unless tap location or count is genuinely needed.
 - Image-labelled buttons and menus keep a text label (`.labelStyle(.iconOnly)` when it must look icon-only) so VoiceOver has something to read.
 - Interactive targets stay at least 44x44 points.
+- Changes that introduce or modify user-facing UI, content, navigation, notifications or interaction state their accessibility impact and verification in the PR. The project's public commitments and barrier-reporting route live in `ACCESSIBILITY.md`.
+- Accessibility barriers are triaged with the `accessibility` issue label: severity, affected journey, assistive-technology context and remediation status. A barrier that blocks a critical journey gets an explicit severity and release-risk review; it is never silently waived.
 
 ## Concurrency review gates
 
