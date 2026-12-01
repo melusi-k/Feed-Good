@@ -18,6 +18,9 @@ struct ProfileAvatarView: View {
     @State private var sourceImage: UIImage?
     @State private var showCamera = false
     @State private var showCameraDenied = false
+    @State private var confirmRemove = false
+    /// Monotonic token so a slow Photos transfer can never overwrite a newer pick.
+    @State private var loadGeneration = 0
     @State private var errorMessage: String?
 
     private var avatar: UserProfileAvatar? { avatars.first }
@@ -37,7 +40,7 @@ struct ProfileAvatarView: View {
                     .accessibilityIdentifier("profile.avatar.takePhoto")
                 }
                 if avatar != nil {
-                    Button(role: .destructive) { removeAvatar() } label: {
+                    Button(role: .destructive) { confirmRemove = true } label: {
                         Label("Remove picture", systemImage: "trash")
                     }
                     .accessibilityIdentifier("profile.avatar.remove")
@@ -49,6 +52,18 @@ struct ProfileAvatarView: View {
             .accessibilityIdentifier("profile.avatar.menu")
         }
         .onChange(of: photosItem) { _, item in loadPicked(item) }
+        .confirmationDialog(
+            "Remove profile picture?",
+            isPresented: $confirmRemove,
+            titleVisibility: .visible
+        ) {
+            Button("Remove picture", role: .destructive) { removeAvatar() }
+                .accessibilityIdentifier("profile.avatar.remove.confirm")
+            Button("Cancel", role: .cancel) {}
+                .accessibilityIdentifier("profile.avatar.remove.cancel")
+        } message: {
+            Text("The picture is deleted from this device. This cannot be undone.")
+        }
         .sheet(isPresented: $showCamera) {
             CameraPicker(
                 onCapture: { data in
@@ -117,19 +132,28 @@ struct ProfileAvatarView: View {
 
     private func loadPicked(_ item: PhotosPickerItem?) {
         guard let item else { return }
+        loadGeneration += 1
+        let generation = loadGeneration
         Task {
             do {
                 guard let data = try await item.loadTransferable(type: Data.self) else {
-                    await MainActor.run { photosItem = nil }
+                    await MainActor.run {
+                        guard generation == loadGeneration else { return }
+                        photosItem = nil
+                    }
                     return
                 }
                 let image = try ProfileAvatarService.displayImage(from: data)
                 await MainActor.run {
+                    // A newer pick started while this transfer was in flight:
+                    // its result wins, this stale one is dropped.
+                    guard generation == loadGeneration else { return }
                     photosItem = nil
                     sourceImage = image
                 }
             } catch {
                 await MainActor.run {
+                    guard generation == loadGeneration else { return }
                     photosItem = nil
                     errorMessage = "That image couldn't be used. Your current picture is unchanged. Try another image."
                 }
