@@ -485,9 +485,19 @@ enum FeedGoodSchemaV7: VersionedSchema {
     }
 }
 
+/// V8 adds the independent UserProfileAvatar record (#188). Existing model
+/// types remain unchanged so earlier schema graphs retain their historical
+/// checksums. The avatar is app-level profile data, not plant-owned media.
+enum FeedGoodSchemaV8: VersionedSchema {
+    static var versionIdentifier = Schema.Version(8, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        [Plant.self, CareTask.self, CareEvent.self, JournalEntry.self, PlantTag.self, QuietPeriod.self, QuietPeriodTaskSnapshot.self, CareOpportunity.self, PlantCheckIn.self, UserProfileAvatar.self]
+    }
+}
+
 enum FeedGoodMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [FeedGoodSchemaV1.self, FeedGoodSchemaV2.self, FeedGoodSchemaV3.self, FeedGoodSchemaV4.self, FeedGoodSchemaV5.self, FeedGoodSchemaV6.self, FeedGoodSchemaV7.self]
+        [FeedGoodSchemaV1.self, FeedGoodSchemaV2.self, FeedGoodSchemaV3.self, FeedGoodSchemaV4.self, FeedGoodSchemaV5.self, FeedGoodSchemaV6.self, FeedGoodSchemaV7.self, FeedGoodSchemaV8.self]
     }
 
     static var stages: [MigrationStage] {
@@ -528,7 +538,8 @@ enum FeedGoodMigrationPlan: SchemaMigrationPlan {
                     try context.save()
                 }
             ),
-            MigrationStage.lightweight(fromVersion: FeedGoodSchemaV6.self, toVersion: FeedGoodSchemaV7.self)
+            MigrationStage.lightweight(fromVersion: FeedGoodSchemaV6.self, toVersion: FeedGoodSchemaV7.self),
+            MigrationStage.lightweight(fromVersion: FeedGoodSchemaV7.self, toVersion: FeedGoodSchemaV8.self)
         ]
     }
 }
