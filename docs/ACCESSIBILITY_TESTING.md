@@ -29,7 +29,7 @@ Both launch with `FEEDGOOD_UI_TESTING` (in-memory store), so the audits need no 
 
 The audits use a deliberately narrow, deterministic subset of `XCUIAccessibilityAuditType`:
 
-- `sufficientTextDescription` — every meaningful element exposes readable text for VoiceOver.
+- `sufficientElementDescription` — every meaningful element exposes readable text for VoiceOver.
 - `textClipped` — no visible text is truncated at the default content size.
 - `hitRegion` — interactive elements meet the minimum interaction target size.
 
@@ -37,7 +37,7 @@ Excluded, with the manual route that covers each instead:
 
 - `traitCollection` (Dynamic Type audit): the audit repeatedly relayouts at several content sizes and is slow and sensitive to OS-version layout shifts. Dynamic Type is verified manually per journey (below) and guarded in review by the AGENTS.md rule against forced font sizes.
 - `contrast`: automated contrast scoring on the central colour theme is assessed manually in light and dark appearance (below) so a single theme decision is reviewed once by a person, not re-litigated per pixel by a heuristic.
-- `elementDetection`: covered by `sufficientTextDescription` for the screens in scope.
+- `elementDetection`: covered by `sufficientElementDescription` for the screens in scope.
 
 ### Evaluation of XCTest/XCUITest audit support
 
