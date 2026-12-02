@@ -10,7 +10,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// readable text descriptions, no clipped text, minimum hit regions.
     /// Dynamic Type and contrast stay on the documented manual route.
     private let auditTypes: XCUIAccessibilityAuditType = [
-        .sufficientTextDescription,
+        .sufficientElementDescription,
         .textClipped,
         .hitRegion,
     ]
