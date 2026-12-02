@@ -249,6 +249,9 @@ jobs:
               197)
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/TodayScreenUITests")
                 ;;
+              194)
+                TEST_ARGS+=("-only-testing:FeedGoodUITests/AccessibilityAuditUITests")
+                ;;
               199)
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/ProfileUITests")
                 ;;
