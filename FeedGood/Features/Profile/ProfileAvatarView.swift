@@ -59,7 +59,9 @@ struct ProfileAvatarView: View {
         ) {
             Button("Remove picture", role: .destructive) { removeAvatar() }
                 .accessibilityIdentifier("profile.avatar.remove.confirm")
-            Button("Cancel", role: .cancel) {}
+            // iOS 26 hides .cancel-role buttons in confirmation dialogs by design
+            // (dismissal runs the cancel action). A plain button keeps Cancel visible.
+            Button("Cancel") { confirmRemove = false }
                 .accessibilityIdentifier("profile.avatar.remove.cancel")
         } message: {
             Text("The picture is deleted from this device. This cannot be undone.")
