@@ -75,7 +75,16 @@ final class PlantCheckIn {
     }
 
     var displaySignLabels: [String] {
-        signRawValues.map { PlantCheckInSign(rawValue: $0)?.title ?? "Other observation" }
+        // Canonical order follows the editor's sign list, not the alphabetical
+        // storage order, so the story reads the way the choices were presented.
+        // Unknown future sign IDs sort after every known sign.
+        let order = PlantCheckInSign.allCases.map(\.rawValue)
+        let ordered = signRawValues.sorted { a, b in
+            let ia = order.firstIndex(of: a) ?? Int.max
+            let ib = order.firstIndex(of: b) ?? Int.max
+            return ia != ib ? ia < ib : a < b
+        }
+        return ordered.map { PlantCheckInSign(rawValue: $0)?.title ?? "Other observation" }
     }
 
     init(
