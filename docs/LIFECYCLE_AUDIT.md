@@ -39,7 +39,7 @@ PRD-027 defines six lifecycle stages. Each maps to shipped surfaces as follows.
 - "Explore first" (`OnboardingFlowView`) dismisses onboarding and lands on the normal app tabs with no plant required, matching PRD-026.
 - Care setup and completion exist: `CareTask` (enabled) persists a care routine; `CareRecorder.complete` validates (archived plant, disabled task) and inserts a `CareEvent`.
 - Today derives due / upcoming / overdue from authoritative records; empty states are action-oriented with no guilt framing.
-- Return surfaces (Plant Story, Journal, Growth Review, Growth Comparison, Weekly Garden Reflection, Feed Good Moments) all derive from the user's existing records; no separate activity ledger exists.
+- Return surfaces that present the user's history (Plant Story, Journal, Growth Review, Growth Comparison, Weekly Garden Reflection) derive from the user's existing records; no separate activity ledger exists. Feed Good Moments (PRD-006) work differently: `DailyMoments` selects bundled, versioned reflection and care-tip copy by local date, independent of the user's records, with per-item source and review metadata.
 - Local reminders are optional, user-controlled and task-derived (PRD-003 ownership preserved).
 
 ### Verified gaps
@@ -66,8 +66,9 @@ Reviewed the existing care analytics, streak and insight work against PRD-027's 
 - `JournalView` observation prompt: "Optional observation, not a plant-health assessment."
 - `ProfileView` shows "Garden Care Streak" as descriptive runs of recorded care only.
 - `GrowthReviewView` states that no measurement, health score or diagnosis is derived.
+- `PlantScheduledCareAnalyticsView` ships a "Completion rate" section: a percentage of completed-or-overdue scheduled care opportunities for the selected period. The footer states the denominator and window rules, and the view carries its standing "not a plant-health or habit score" disclaimer. It is a per-plant record of scheduled care, framed as descriptive analytics rather than an engagement or retention score; as shipped it is consistent with PRD-024 and PRD-027's evidence rules.
 
-No scores, badges, rankings, completion percentages or pressure-based retention copy were found. Language scan found no missed / neglect / forgot / catch-up / guilt copy. No persisted activation flag, engagement score, lifecycle-stage state or duplicate activity ledger exists. The existing analytics and streak surfaces are compliant with the non-gamification and evidence rules as shipped.
+No other scores, badges, rankings, progress percentages or pressure-based retention copy were found. Language scan found no missed / neglect / forgot / catch-up / guilt copy. No persisted activation flag, engagement score, lifecycle-stage state or duplicate activity ledger exists. The existing analytics and streak surfaces are compliant with the non-gamification and evidence rules as shipped.
 
 ## 6. Return guidance decision — no new UI
 
