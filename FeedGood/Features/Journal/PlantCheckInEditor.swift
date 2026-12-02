@@ -32,8 +32,24 @@ struct PlantCheckInEditor: View {
                 Section("What did you notice?") {
                     DatePicker("Observation date", selection: $draft.observedAt, displayedComponents: [.date, .hourAndMinute])
                     ForEach(PlantCheckInSign.allCases) { sign in
-                        Toggle(sign.title, isOn: signBinding(for: sign))
-                            .accessibilityIdentifier("checkIn.sign.\(sign.rawValue)")
+                        // A plain row button, not Toggle: on iOS 26 a Form Toggle exposes a
+                        // row-wide Switch whose synthesized (and label-area) taps never reach
+                        // the control, so the sign stayed off and Save stayed disabled.
+                        Button {
+                            toggleSign(sign)
+                        } label: {
+                            HStack {
+                                Text(sign.title)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: draft.signs.contains(sign) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(draft.signs.contains(sign) ? Color.accentColor : Color.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("checkIn.sign.\(sign.rawValue)")
+                        .accessibilityAddTraits(draft.signs.contains(sign) ? .isSelected : [])
                     }
                     Text("Choose the signs you can observe. This records what you noticed; it does not diagnose the plant.")
                         .font(.caption)
@@ -119,20 +135,16 @@ struct PlantCheckInEditor: View {
         }
     }
 
-    private func signBinding(for sign: PlantCheckInSign) -> Binding<Bool> {
-        Binding(
-            get: { draft.signs.contains(sign) },
-            set: { selected in
-                if sign == .notSure {
-                    draft.signs = selected ? [.notSure] : []
-                } else if selected {
-                    draft.signs.removeAll { $0 == .notSure }
-                    if !draft.signs.contains(sign) { draft.signs.append(sign) }
-                } else {
-                    draft.signs.removeAll { $0 == sign }
-                }
-            }
-        )
+    private func toggleSign(_ sign: PlantCheckInSign) {
+        let selected = !draft.signs.contains(sign)
+        if sign == .notSure {
+            draft.signs = selected ? [.notSure] : []
+        } else if selected {
+            draft.signs.removeAll { $0 == .notSure }
+            if !draft.signs.contains(sign) { draft.signs.append(sign) }
+        } else {
+            draft.signs.removeAll { $0 == sign }
+        }
     }
 
     private func save() {
