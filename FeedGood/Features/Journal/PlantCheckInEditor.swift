@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import PhotosUI
+import UIKit
 
 /// Structured observation capture. This is deliberately separate from JournalEditor:
 /// a check-in is not a free-form journal entry or a care completion.
@@ -137,7 +138,11 @@ struct PlantCheckInEditor: View {
     private func save() {
         do {
             try PlantCheckInStore.save(draft, for: plant, editing: checkIn, in: context)
-            dismiss()
+            // The note field is usually still first responder when Save is tapped.
+            // Dismissing mid-editing leaves the sheet presented, so end editing
+            // first and dismiss on the next turn of the main actor.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            Task { @MainActor in dismiss() }
         } catch {
             errorMessage = error.localizedDescription
         }
