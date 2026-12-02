@@ -252,6 +252,9 @@ jobs:
               194)
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/AccessibilityAuditUITests")
                 ;;
+              199)
+                TEST_ARGS+=("-only-testing:FeedGoodUITests/ProfileUITests")
+                ;;
               *)
                 echo "No focused test is mapped for PR #${PR_NUMBER}; running the complete FeedGood test suite."
                 ;;
