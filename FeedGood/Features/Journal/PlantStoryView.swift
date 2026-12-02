@@ -120,17 +120,41 @@ struct PlantStoryView: View {
         .sheet(item: $editing) { JournalEditor(plants: [plant], entry: $0) }
         .sheet(isPresented: $addingCheckIn) { PlantCheckInEditor(plant: plant) }
         .sheet(item: $editingCheckIn) { PlantCheckInEditor(plant: plant, checkIn: $0) }
-        .confirmationDialog("Delete this plant check-in? This can't be undone.", isPresented: Binding(get: { deletingCheckIn != nil }, set: { if !$0 { deletingCheckIn = nil } }), titleVisibility: .visible) {
-            Button("Delete check-in", role: .destructive) {
-                guard let checkIn = deletingCheckIn else { return }
-                do {
-                    try PlantCheckInStore.delete(checkIn, in: modelContext)
-                    deletingCheckIn = nil
-                } catch {
-                    deletingCheckIn = nil
-                    checkInError = "Couldn't delete this check-in. It has been kept. Try again."
+        // iOS 26 presents this confirmationDialog's destructive action as a
+        // clipped element at the bottom edge of the screen that XCTest computes
+        // a {-1, -1} hit point for (and can re-parent the triggering row into
+        // the dialog under its identifier). A small sheet keeps exactly one
+        // accessible, hittable Delete button; swiping it away keeps the
+        // check-in, matching the dialog's implicit cancel.
+        .sheet(item: $deletingCheckIn) { checkIn in
+            ScrollView {
+                VStack(spacing: 16) {
+                    Text("Delete this plant check-in?")
+                        .font(.headline)
+                    Text("This can't be undone.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button(role: .destructive) {
+                        do {
+                            try PlantCheckInStore.delete(checkIn, in: modelContext)
+                            deletingCheckIn = nil
+                        } catch {
+                            deletingCheckIn = nil
+                            checkInError = "Couldn't delete this check-in. It has been kept. Try again."
+                        }
+                    } label: {
+                        Text("Delete check-in")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .accessibilityIdentifier("Delete check-in")
                 }
+                .padding()
             }
+            .presentationDetents([.height(240)])
+            .presentationDragIndicator(.visible)
         }
         .alert("Plant check-in", isPresented: Binding(get: { checkInError != nil }, set: { if !$0 { checkInError = nil } })) {
             Button("OK") { checkInError = nil }
