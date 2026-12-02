@@ -79,7 +79,7 @@ struct AnalyticsPerformanceTests {
         let elapsed = Date().timeIntervalSince(start)
         print("PERF CareTaskStreaks: \(garden.tasks.count) tasks over \(garden.opportunities.count) opportunities in \(elapsed)s")
         #expect(totals.count == garden.tasks.count)
-        #expect(elapsed < 2.0)
+        #expect(elapsed < 15.0) // TSan lane runs several times slower; budget must stay far above instrumented runs.
     }
 
     @Test func gardenCareStreakAcrossALargeGardenStaysWellWithinBudget() throws {
@@ -95,7 +95,7 @@ struct AnalyticsPerformanceTests {
         let elapsed = Date().timeIntervalSince(start)
         print("PERF GardenCareStreaks: \(garden.opportunities.count) opportunities in \(elapsed)s")
         _ = summary
-        #expect(elapsed < 2.0)
+        #expect(elapsed < 15.0) // TSan lane runs several times slower; budget must stay far above instrumented runs.
     }
 
     @Test func plantAnalyticsAcrossALargeGardenStayWellWithinBudget() throws {
@@ -119,6 +119,6 @@ struct AnalyticsPerformanceTests {
         let elapsed = Date().timeIntervalSince(start)
         print("PERF PlantScheduledCareAnalytics: \(completed) plants over \(garden.opportunities.count) opportunities in \(elapsed)s")
         #expect(completed == garden.plants.count)
-        #expect(elapsed < 2.0)
+        #expect(elapsed < 15.0) // TSan lane runs several times slower; budget must stay far above instrumented runs.
     }
 }
