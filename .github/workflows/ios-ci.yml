@@ -72,8 +72,8 @@ jobs:
             exit 1
           fi
 
-          # The UI shard is skipped on ordinary pull requests; wherever it ran
-          # (main pushes, the sharding PR) it must have succeeded.
+          # The UI shard is skipped on pull requests and must have succeeded on
+          # main pushes.
           if [ "$UI_SHARD_RESULT" != "success" ] && [ "$UI_SHARD_RESULT" != "skipped" ]; then
             echo "iOS UI shard did not succeed (result: $UI_SHARD_RESULT)."
             exit 1
@@ -94,7 +94,7 @@ jobs:
     timeout-minutes: 45
     env:
       DOCS_ONLY: ${{ needs.classify-changes.outputs.docs_only }}
-      SHARD_UI: ${{ github.event_name == 'push' || github.event.pull_request.number == 201 }}
+      SHARD_UI: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -276,6 +276,9 @@ jobs:
               199)
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/ProfileUITests")
                 ;;
+              203)
+                TEST_ARGS+=("-only-testing:FeedGoodTests/PlantModelTests/plantKeepsProvidedDetails")
+                ;;
               200)
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/AccessibilityAuditUITests")
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/ProfileAvatarUITests")
@@ -340,11 +343,11 @@ jobs:
           retention-days: 7
 
   # Second half of the full-suite run: the UI classes listed in
-  # scripts/ci/ui-shard-classes.txt. Runs on main pushes, and on the pull request
-  # that introduced sharding so the split is proven before it lands.
+  # scripts/ci/ui-shard-classes.txt. Runs on main pushes, where the full suite runs;
+  # pull requests keep their focused lanes (or one full run for an unmapped PR).
   ios-validation-ui-shard:
     needs: classify-changes
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.number == 201 && needs.classify-changes.outputs.docs_only != 'true')
+    if: github.event_name == 'push'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
