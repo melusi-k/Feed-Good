@@ -103,6 +103,10 @@ struct PlantStoryView: View {
             }
         }
         .feedGoodCollectionMotion(value: items.map(\.id))
+        // Leave room below the last row so it can scroll clear of the iOS 26 tab bar
+        // area. Without it the final check-in's Delete button sits clipped at the
+        // bottom edge, can't be scrolled to, and XCTest computes a {-1, -1} hit point.
+        .contentMargins(.bottom, 96, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(FeedGoodTheme.background)
         .feedGoodHeader("Plant story")
@@ -120,41 +124,17 @@ struct PlantStoryView: View {
         .sheet(item: $editing) { JournalEditor(plants: [plant], entry: $0) }
         .sheet(isPresented: $addingCheckIn) { PlantCheckInEditor(plant: plant) }
         .sheet(item: $editingCheckIn) { PlantCheckInEditor(plant: plant, checkIn: $0) }
-        // iOS 26 presents this confirmationDialog's destructive action as a
-        // clipped element at the bottom edge of the screen that XCTest computes
-        // a {-1, -1} hit point for (and can re-parent the triggering row into
-        // the dialog under its identifier). A small sheet keeps exactly one
-        // accessible, hittable Delete button; swiping it away keeps the
-        // check-in, matching the dialog's implicit cancel.
-        .sheet(item: $deletingCheckIn) { checkIn in
-            ScrollView {
-                VStack(spacing: 16) {
-                    Text("Delete this plant check-in?")
-                        .font(.headline)
-                    Text("This can't be undone.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button(role: .destructive) {
-                        do {
-                            try PlantCheckInStore.delete(checkIn, in: modelContext)
-                            deletingCheckIn = nil
-                        } catch {
-                            deletingCheckIn = nil
-                            checkInError = "Couldn't delete this check-in. It has been kept. Try again."
-                        }
-                    } label: {
-                        Text("Delete check-in")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                    .accessibilityIdentifier("Delete check-in")
+        .confirmationDialog("Delete this plant check-in? This can't be undone.", isPresented: Binding(get: { deletingCheckIn != nil }, set: { if !$0 { deletingCheckIn = nil } }), titleVisibility: .visible) {
+            Button("Delete check-in", role: .destructive) {
+                guard let checkIn = deletingCheckIn else { return }
+                do {
+                    try PlantCheckInStore.delete(checkIn, in: modelContext)
+                    deletingCheckIn = nil
+                } catch {
+                    deletingCheckIn = nil
+                    checkInError = "Couldn't delete this check-in. It has been kept. Try again."
                 }
-                .padding()
             }
-            .presentationDetents([.height(240)])
-            .presentationDragIndicator(.visible)
         }
         .alert("Plant check-in", isPresented: Binding(get: { checkInError != nil }, set: { if !$0 { checkInError = nil } })) {
             Button("OK") { checkInError = nil }
