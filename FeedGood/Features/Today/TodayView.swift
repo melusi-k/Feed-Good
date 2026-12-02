@@ -179,7 +179,6 @@ struct TodayView: View {
             Text("Let’s check in\non your plants.")
                 .font(.system(size: 34, weight: .semibold, design: .serif))
                 .tracking(-1.1)
-                .lineSpacing(-1)
                 .foregroundStyle(FeedGoodTheme.soil)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("today.welcome")
