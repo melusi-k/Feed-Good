@@ -14,13 +14,13 @@ In place today:
 
 - Engineering review gates in [AGENTS.md](AGENTS.md) require Dynamic Type (no forced font sizes), text labels on image-labelled controls so VoiceOver has something to read, native `Button` controls, and interaction targets of at least 44x44 points.
 - Pull-request review asks for accessibility impact and verification on user-facing changes (see `.github/PULL_REQUEST_TEMPLATE.md`).
+- Deterministic automated accessibility audits run in the required CI lane on stable default-state screens, with documented scope and limitations (see [docs/ACCESSIBILITY_TESTING.md](docs/ACCESSIBILITY_TESTING.md)). Manual VoiceOver and Dynamic Type procedures for the critical journeys are defined there as well.
 - Light and dark appearance are supported, with app colours defined centrally in the design layer.
 
 Not yet done:
 
 - A baseline audit of the critical journeys (first launch and onboarding, add/view a plant, view and complete a care task, create/read a journal entry, and settings and data portability) has not been recorded.
 - No manual VoiceOver or Dynamic Type verification evidence has been recorded.
-- Automated accessibility audits are not yet part of CI.
 - No formal conformance assessment (for example WCAG 2.2 AA) has been performed, and none is claimed.
 
 ## Known limitations
