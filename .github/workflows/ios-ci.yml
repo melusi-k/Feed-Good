@@ -243,6 +243,10 @@ jobs:
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/NavigationHeaderUITests")
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/NavigationMotionProofUITests")
                 ;;
+              193)
+                TEST_ARGS+=("-only-testing:FeedGoodUITests/ProfileAvatarUITests")
+                TEST_ARGS+=("-only-testing:FeedGoodUITests/ProfileUITests")
+                ;;
               196)
                 TEST_ARGS+=("-only-testing:FeedGoodTests/AnalyticsPerformanceTests")
                 ;;

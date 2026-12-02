@@ -45,3 +45,7 @@ New exports use archive version 6 and add `plantCheckIns`, each containing the s
 - Version 6 requires the `plantCheckIns` key. Validate unique check-in IDs, an existing plant reference, one or more well-formed sign identifiers, unique signs, the exclusive `notSure` selection and valid image data before writes. Preserve unknown but well-formed sign IDs verbatim so newer observations survive older-app recovery and can render neutrally.
 - Preview reports check-ins to add and already present. Recovery is additive: an identical same-ID check-in is skipped; a differing same-ID record is a conflict. All new check-ins are inserted in the same isolated recovery context and transaction as the rest of the archive.
 - Check-ins are not care completions and restore does not change care tasks, due dates, reminders, opportunities or streak inputs.
+
+## Personal profile avatar exclusion (issue #188)
+
+The personal profile picture shown on the Garden Profile is device-local app profile data, not plant-owned media. No archive version carries it, including the version-6 complete garden record: export never includes it and recovery never touches it. Deleting or replacing the avatar does not affect any exported archive, and importing an archive leaves the saved avatar unchanged. Plant profile photos remain plant-owned media and continue to round-trip exactly as before.

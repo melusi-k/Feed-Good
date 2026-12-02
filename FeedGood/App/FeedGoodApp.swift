@@ -11,7 +11,7 @@ struct FeedGoodApp: App {
 
     init() {
         FeedGoodNavigationAppearance.apply()
-        let schema = Schema(versionedSchema: FeedGoodSchemaV7.self)
+        let schema = Schema(versionedSchema: FeedGoodSchemaV8.self)
         let isUITesting = ProcessInfo.processInfo.arguments.contains("FEEDGOOD_UI_TESTING")
         let configuration = ModelConfiguration(
             schema: schema,
@@ -49,6 +49,19 @@ struct FeedGoodApp: App {
             )
         } catch {
             fatalError("Feed Good could not open its garden data store: \(error)")
+        }
+        if isUITesting, ProcessInfo.processInfo.arguments.contains("FEEDGOOD_SEED_AVATAR") {
+            // Deterministic saved-avatar state for profile UI tests (#188).
+            let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))
+            let seedImage = renderer.image { ctx in
+                UIColor.systemGreen.setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            }
+            if let seedData = seedImage.jpegData(compressionQuality: 0.9) {
+                let seedContext = ModelContext(modelContainer)
+                seedContext.insert(UserProfileAvatar(imageData: seedData))
+                try? seedContext.save()
+            }
         }
     }
 
