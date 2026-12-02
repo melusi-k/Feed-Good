@@ -8,7 +8,7 @@ struct PlantStoryTests {
     private func memory() throws -> ModelContainer {
         let schema = Schema([
             Plant.self, CareTask.self, CareEvent.self, JournalEntry.self,
-            QuietPeriod.self, QuietPeriodTaskSnapshot.self
+            QuietPeriod.self, QuietPeriodTaskSnapshot.self, PlantCheckIn.self
         ])
         return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
@@ -24,10 +24,29 @@ struct PlantStoryTests {
         let event = CareEvent(task: task, completedAt: Date(timeIntervalSince1970: 200))
         let newest = JournalEntry(date: Date(timeIntervalSince1970: 300), note: "New", milestoneRaw: "newLeaf", plant: plant)
         let excluded = CareEvent(task: otherTask, completedAt: Date(timeIntervalSince1970: 400))
-        for entry in [old, newest] { context.insert(entry) }; context.insert(event); context.insert(excluded); try context.save()
-        let items = PlantStory.items(plantID: plant.id, careEvents: [excluded, event], journalEntries: [old, newest])
-        #expect(items.map(\.id) == ["journal.\(newest.id.uuidString)", "care.\(event.id.uuidString)", "journal.\(old.id.uuidString)"])
-        #expect(items.count == 3)
+        let checkIn = PlantCheckIn(plantID: plant.id, observedAt: Date(timeIntervalSince1970: 250), signRawValues: ["yellowing"], note: "Leaves look pale")
+        let foreignCheckIn = PlantCheckIn(plantID: other.id, observedAt: Date(timeIntervalSince1970: 500), signRawValues: ["wilting"])
+        for entry in [old, newest] { context.insert(entry) }
+        context.insert(event); context.insert(excluded); context.insert(checkIn); context.insert(foreignCheckIn); try context.save()
+        let items = PlantStory.items(
+            plantID: plant.id,
+            careEvents: [excluded, event],
+            journalEntries: [old, newest],
+            plantCheckIns: [foreignCheckIn, checkIn]
+        )
+        #expect(items.map(\.id) == [
+            "journal.\(newest.id.uuidString)",
+            "check-in.\(checkIn.id.uuidString)",
+            "care.\(event.id.uuidString)",
+            "journal.\(old.id.uuidString)"
+        ])
+        #expect(items.count == 4)
+        if case .checkIn(let projected) = items[1] {
+            #expect(projected.note == "Leaves look pale")
+            #expect(projected.displaySignLabels == ["Yellowing"])
+        } else {
+            Issue.record("Expected plant check-in observation")
+        }
         if case .journal(let entry) = items[0] { #expect(entry.milestone == .newLeaf) } else { Issue.record("Expected milestone observation") }
     }
 

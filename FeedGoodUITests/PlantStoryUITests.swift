@@ -62,4 +62,72 @@ final class PlantStoryUITests: XCTestCase {
         image.name = "SIMULATOR - Plant story combines care and journal"
         image.lifetime = .keepAlways; add(image)
     }
+    func testPlantCheckInCanBeCapturedEditedAndDeletedFromStory() {
+        let app = XCUIApplication()
+        app.launchArguments = ["FEEDGOOD_UI_TESTING"]
+        app.launch()
+        app.tabBars.buttons["My Plants"].tap()
+        app.buttons["plants.add"].tap()
+        let name = app.textFields["plants.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Check-in fern")
+        app.buttons["plants.save"].tap()
+
+        let plantRow = app.descendants(matching: .any)["plants.row.Check-in fern"]
+        XCTAssertTrue(plantRow.waitForExistence(timeout: 5))
+        plantRow.tap()
+        app.buttons["plantDetail.addCheckIn"].tap()
+
+        let yellowing = app.descendants(matching: .any)["checkIn.sign.yellowing"].firstMatch
+        XCTAssertTrue(yellowing.waitForExistence(timeout: 5))
+        yellowing.tap()
+        let note = app.descendants(matching: .any)["checkIn.note"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        note.typeText("A few lower leaves look pale")
+        app.buttons["checkIn.save"].tap()
+
+        // The check-in editor sheet dismisses with an animation. While it still covers
+        // the detail view, the journal row exists in the tree with a frame but has no
+        // hittable point, and swipes land on the sheet instead of the list. Wait for
+        // the editor to be fully gone before scrolling to the row.
+        XCTAssertTrue(app.buttons["checkIn.save"].waitForNonExistence(timeout: 5), "The check-in editor should be dismissed after saving.")
+
+        // XCTest's implicit scroll-to-visible can return a {-1, -1} hit point for this
+        // nested button. Explicitly scroll the detail view until the row is on-screen,
+        // as in the combined-story test above.
+        let journalButton = app.buttons["plantDetail.journal"]
+        XCTAssertTrue(journalButton.waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            if journalButton.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(journalButton.isHittable, "The Plant journal button should be visible before tapping.")
+        journalButton.tap()
+        app.buttons["journal.story"].tap()
+        XCTAssertTrue(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Yellowing"].exists)
+        XCTAssertTrue(app.staticTexts["A few lower leaves look pale"].exists)
+
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.edit.")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+        let wilting = app.descendants(matching: .any)["checkIn.sign.wilting"].firstMatch
+        XCTAssertTrue(wilting.waitForExistence(timeout: 5))
+        wilting.tap()
+        app.buttons["checkIn.save"].tap()
+        XCTAssertTrue(app.staticTexts["Yellowing · Wilting"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["A few lower leaves look pale"].exists)
+
+        let delete = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.delete.")).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        // Tap the confirmation's own Delete button. The row's Delete button shares this
+        // label and stays in the tree behind the popover, so an index into all matches
+        // lands on the covered row button on iOS 26.
+        app.popovers.buttons["Delete check-in"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 2))
+    }
+
 }
