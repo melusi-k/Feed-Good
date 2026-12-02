@@ -45,7 +45,7 @@ jobs:
   # Ubuntu. Documentation-only PRs finish here without starting macOS.
   build-and-test:
     name: build-and-test
-    needs: [classify-changes, ios-validation]
+    needs: [classify-changes, ios-validation, ios-validation-ui-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -55,6 +55,7 @@ jobs:
           DOCS_ONLY: ${{ needs.classify-changes.outputs.docs_only }}
           CLASSIFY_RESULT: ${{ needs.classify-changes.result }}
           IOS_RESULT: ${{ needs.ios-validation.result }}
+          UI_SHARD_RESULT: ${{ needs.ios-validation-ui-shard.result }}
         run: |
           if [ "$CLASSIFY_RESULT" != "success" ]; then
             echo "Change classification did not succeed; failing the required check."
@@ -71,6 +72,17 @@ jobs:
             exit 1
           fi
 
+          # The UI shard is skipped on ordinary pull requests; wherever it ran
+          # (main pushes, the sharding PR) it must have succeeded.
+          if [ "$UI_SHARD_RESULT" != "success" ] && [ "$UI_SHARD_RESULT" != "skipped" ]; then
+            echo "iOS UI shard did not succeed (result: $UI_SHARD_RESULT)."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$UI_SHARD_RESULT" != "success" ]; then
+            echo "The UI shard must run on main pushes (result: $UI_SHARD_RESULT)."
+            exit 1
+          fi
+
           echo "iOS validation succeeded."
 
   ios-validation:
@@ -82,6 +94,7 @@ jobs:
     timeout-minutes: 45
     env:
       DOCS_ONLY: ${{ needs.classify-changes.outputs.docs_only }}
+      SHARD_UI: ${{ github.event_name == 'push' || github.event.pull_request.number == 0 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -276,6 +289,18 @@ jobs:
             echo "Main branch run: executing the complete FeedGood test suite."
           fi
 
+          # Full-suite runs are split in two so each half finishes well inside the
+          # job timeout: this job skips the classes the ui-shard job runs, and the
+          # ui-shard job runs only those. Both read scripts/ci/ui-shard-classes.txt,
+          # so a new test class is never left out of both halves.
+          if [ "${#TEST_ARGS[@]}" -eq 0 ] && [ "${SHARD_UI}" = "true" ]; then
+            while IFS= read -r cls; do
+              [ -z "$cls" ] && continue
+              TEST_ARGS+=("-skip-testing:FeedGoodUITests/${cls}")
+            done < <(grep -v '^#' scripts/ci/ui-shard-classes.txt)
+            echo "UI shard active: skipping the classes the ui-shard job runs."
+          fi
+
           SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /[0-9A-F-]{36}/ { print $2; exit }')"
           if [ -z "$SIMULATOR_ID" ]; then
             echo "No available iPhone simulator was found on this runner."
@@ -308,6 +333,75 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-test-results
+          path: |
+            TestResults.xcresult
+            TestAttachments
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Second half of the full-suite run: the UI classes listed in
+  # scripts/ci/ui-shard-classes.txt. Runs on main pushes, and on the pull request
+  # that introduced sharding so the split is proven before it lands.
+  ios-validation-ui-shard:
+    needs: classify-changes
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.number == 0 && needs.classify-changes.outputs.docs_only != 'true')
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate iOS app icon
+        run: bash scripts/generate-app-icon.sh
+      - name: Generate project
+        run: xcodegen generate
+      - name: Run the sharded UI test classes
+        run: |
+          TEST_ARGS=()
+          while IFS= read -r cls; do
+            [ -z "$cls" ] && continue
+            TEST_ARGS+=("-only-testing:FeedGoodUITests/${cls}")
+          done < <(grep -v '^#' scripts/ci/ui-shard-classes.txt)
+          if [ "${#TEST_ARGS[@]}" -eq 0 ]; then
+            echo "No UI shard classes are listed."
+            exit 1
+          fi
+
+          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /[0-9A-F-]{36}/ { print $2; exit }')"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No available iPhone simulator was found on this runner."
+            xcrun simctl list devices available
+            exit 1
+          fi
+
+          echo "Testing on simulator $SIMULATOR_ID"
+          printf 'UI shard test: %s\n' "${TEST_ARGS[@]}"
+          xcodebuild test \
+            -resultBundlePath TestResults.xcresult \
+            -project FeedGood.xcodeproj \
+            -scheme FeedGood \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath DerivedData \
+            "${TEST_ARGS[@]}" \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Export test attachments
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path TestAttachments
+          fi
+      - name: Keep test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-ui-shard-test-results
           path: |
             TestResults.xcresult
             TestAttachments
