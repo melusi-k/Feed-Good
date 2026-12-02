@@ -53,6 +53,40 @@ Fixed frames sit around text-bearing views, for example `TodayView.swift:409` an
 
 VoiceOver labels, hints, order and rotor behavior; contrast of the central theme in light, dark and Increase Contrast; Reduce Motion beyond the files named above; touch-target sizes of interactive controls outside the two audited default screens; and every state not reachable from those screens. These are unverified, not clean.
 
+## Analytics, streak and insight surfaces (PRD-024 Phase 5, #195)
+
+Method and date: static review of the SwiftUI source on `main` at commit `dfd0400` (2 December 2026). Files read: `Features/Plants/PlantScheduledCareAnalyticsView.swift`, `Features/Plants/PlantInsightsView.swift` and the Garden Care Streak section of `Features/Profile/ProfileView.swift`. Nobody has run VoiceOver, larger Dynamic Type, Increase Contrast or Reduce Motion on these screens, so this section records what the code does and what is still unverified. It is not a pass.
+
+| Surface | VoiceOver | Dynamic Type | Contrast | Reduce Motion |
+| --- | --- | --- | --- | --- |
+| Scheduled care analytics (plant) | Not yet verified | Implemented: semantic text styles only | Finding A2 | No animation in the view |
+| Care consistency rows (per-task streaks) | Implemented: each row is one combined element | Implemented: semantic text styles only | Finding A2 | No animation in the view |
+| Plant insights | Finding A1 | Implemented: semantic text styles only | Finding A2 | No animation in the view |
+| Garden Care Streak (Profile) | Implemented: section label has the header trait | Implemented: semantic text styles only | Not yet verified | No animation in the view |
+
+What the code does today (Implemented, read in source):
+
+- None of the three files uses `.font(.system(size:))`, so these surfaces follow the user's text size (see F1 for the rest of the app).
+- Figures are plain text and `LabeledContent` rows. Meaning is never carried by colour or an icon alone, and there is no chart.
+- Navigation rows use `NavigationLink`, which exposes one element per row. Care consistency rows use `accessibilityElement(children: .combine)`.
+- The Garden Care Streak section label has the header trait. Decorative chevron and arrow images in the Profile card are hidden from VoiceOver.
+
+### A1. Record identifiers are read aloud in full (Medium, unconfirmed)
+
+Opportunity rows show `Opportunity <full UUID>` and `Care record <full UUID>` (`PlantScheduledCareAnalyticsView.swift`, `recordRow`). Insight rows show `Journal record <8 characters>` for each source record (`PlantInsightsView.swift`, `sourceRecordLabel`). The text exists so a person can trace a figure to its source record. For a VoiceOver user a 36-character UUID is long and carries no meaning. Rows on an archived plant are not wrapped in a `NavigationLink`, so each line is a separate element, which makes the row longer to traverse. Needs a VoiceOver check on a device before deciding on a remedy, because hiding the text would also remove the traceability it provides.
+
+### A2. Identifier lines use the tertiary colour at the smallest size (Medium, unconfirmed)
+
+The identifier lines use `.caption2.monospaced()` with `.foregroundStyle(.tertiary)` (`PlantScheduledCareAnalyticsView.swift` and `PlantInsightsView.swift`). Tertiary text on the app background may fall below 4.5:1 contrast in light or dark appearance, and with Increase Contrast on. Not measured.
+
+### What is not covered
+
+VoiceOver reading order and labels on all four surfaces, the largest accessibility text size on the `LabeledContent` rows and segmented range picker, contrast in light, dark and Increase Contrast, and the automated audit. The CI audit (`AccessibilityAuditUITests`) only covers the Today default state and the default Profile sheet, so none of these seeded screens has an automated audit. Widening it needs deterministic seeded data and is Stage 3 follow-up work.
+
+### Manual evidence still owed for #195
+
+Follow the Dynamic Type and VoiceOver checklists in `ACCESSIBILITY_TESTING.md` on these screens, record the build, device and iOS version as an issue comment on #195, then rate A1 and A2. The #195 accessibility box stays unticked until that evidence exists.
+
 ## Severity levels and release rules
 
 These apply to every accessibility finding, filed with the `accessibility` label:
