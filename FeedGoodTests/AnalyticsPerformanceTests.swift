@@ -105,7 +105,7 @@ struct AnalyticsPerformanceTests {
         let start = Date()
         var completed = 0
         for plantID in garden.plants {
-            let summary = try PlantScheduledCareAnalytics.calculate(
+            let summary = try PlantScheduledCareAnalyticsSummary.calculate(
                 plantID: plantID,
                 period: period,
                 now: now,
