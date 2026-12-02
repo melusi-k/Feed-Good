@@ -94,7 +94,7 @@ jobs:
     timeout-minutes: 45
     env:
       DOCS_ONLY: ${{ needs.classify-changes.outputs.docs_only }}
-      SHARD_UI: ${{ github.event_name == 'push' || github.event.pull_request.number == 0 }}
+      SHARD_UI: ${{ github.event_name == 'push' || github.event.pull_request.number == 201 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -344,7 +344,7 @@ jobs:
   # that introduced sharding so the split is proven before it lands.
   ios-validation-ui-shard:
     needs: classify-changes
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.number == 0 && needs.classify-changes.outputs.docs_only != 'true')
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.number == 201 && needs.classify-changes.outputs.docs_only != 'true')
     runs-on: macos-26
     timeout-minutes: 45
     steps:
