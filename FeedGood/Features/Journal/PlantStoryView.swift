@@ -95,6 +95,26 @@ struct PlantStoryView: View {
                         Button("Delete check-in", role: .destructive) { deletingCheckIn = checkIn }
                             .font(.callout)
                             .accessibilityIdentifier("story.checkIn.delete.\(checkIn.id)")
+                            // Anchored to the row's own button (not the whole list) so iOS 26
+                            // presents the confirmation next to the tapped control.
+                            .confirmationDialog(
+                                "Delete this plant check-in? This can't be undone.",
+                                isPresented: Binding(
+                                    get: { deletingCheckIn?.id == checkIn.id },
+                                    set: { if !$0, deletingCheckIn?.id == checkIn.id { deletingCheckIn = nil } }
+                                ),
+                                titleVisibility: .visible
+                            ) {
+                                Button("Delete check-in", role: .destructive) {
+                                    do {
+                                        try PlantCheckInStore.delete(checkIn, in: modelContext)
+                                        deletingCheckIn = nil
+                                    } catch {
+                                        deletingCheckIn = nil
+                                        checkInError = "Couldn't delete this check-in. It has been kept. Try again."
+                                    }
+                                }
+                            }
                     }
                 }
                 .padding(.vertical, 6)
@@ -124,18 +144,6 @@ struct PlantStoryView: View {
         .sheet(item: $editing) { JournalEditor(plants: [plant], entry: $0) }
         .sheet(isPresented: $addingCheckIn) { PlantCheckInEditor(plant: plant) }
         .sheet(item: $editingCheckIn) { PlantCheckInEditor(plant: plant, checkIn: $0) }
-        .confirmationDialog("Delete this plant check-in? This can't be undone.", isPresented: Binding(get: { deletingCheckIn != nil }, set: { if !$0 { deletingCheckIn = nil } }), titleVisibility: .visible) {
-            Button("Delete check-in", role: .destructive) {
-                guard let checkIn = deletingCheckIn else { return }
-                do {
-                    try PlantCheckInStore.delete(checkIn, in: modelContext)
-                    deletingCheckIn = nil
-                } catch {
-                    deletingCheckIn = nil
-                    checkInError = "Couldn't delete this check-in. It has been kept. Try again."
-                }
-            }
-        }
         .alert("Plant check-in", isPresented: Binding(get: { checkInError != nil }, set: { if !$0 { checkInError = nil } })) {
             Button("OK") { checkInError = nil }
         } message: {
