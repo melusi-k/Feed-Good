@@ -75,6 +75,11 @@ final class TodayScreenUITests: XCTestCase {
 
     func testAppearanceCanBeChangedAndPersistsInSettings() throws {
         let app = XCUIApplication()
+        // Without FEEDGOOD_UI_TESTING a fresh simulator presents first-run
+        // onboarding over the tab bar, and the Settings tab is never hittable.
+        // The full suite only passes because an earlier suite dismisses
+        // onboarding in the shared simulator first.
+        app.launchArguments = ["FEEDGOOD_UI_TESTING"]
         app.launch()
 
         // A cold simulator can report the tab bar button before it is hittable;
