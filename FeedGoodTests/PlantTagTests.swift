@@ -136,4 +136,47 @@ struct PlantTagTests {
         #expect(try recovery.fetch(FetchDescriptor<PlantTag>()).isEmpty)
         #expect(try recovery.fetch(FetchDescriptor<Plant>()).count == 1)
     }
+
+    @Test func filteringStaysCorrectAcrossManyPlantsAndTags() throws {
+        let container = try memory(); let context = ModelContext(container)
+        var tags: [PlantTag] = []
+        for index in 0..<60 {
+            let tag = PlantTag(name: "Scale tag \(index)")
+            context.insert(tag)
+            tags.append(tag)
+        }
+        var plants: [Plant] = []
+        for index in 0..<240 {
+            let plant = Plant(name: "Scale plant \(index)")
+            plant.tags = [tags[index % 60], tags[(index * 7 + 1) % 60]]
+            context.insert(plant)
+            plants.append(plant)
+        }
+        try context.save()
+        // OR semantics and input ordering hold at collection scale.
+        let selected: Set<UUID> = [tags[3].id, tags[40].id, tags[59].id]
+        let expected = plants.filter { plant in
+            (plant.tags ?? []).contains { selected.contains($0.id) }
+        }
+        let filtered = PlantCollection.tagged(plants, selectedTagIDs: selected)
+        #expect(filtered.isEmpty == false)
+        #expect(filtered.map(\.id) == expected.map(\.id))
+        // An empty selection never filters, whatever the collection size.
+        #expect(PlantCollection.tagged(plants, selectedTagIDs: []).map(\.id) == plants.map(\.id))
+    }
+
+    @Test func longTagNamesNormalizeAndFilterByIdentity() throws {
+        let container = try memory(); let context = ModelContext(container)
+        let longName = "  East facing   balcony shelves with bright indirect morning light and afternoon shade for delicate ferns and calatheas in the winter months  "
+        let tag = try #require(try PlantTagStore.tag(named: longName, context: context))
+        let plant = Plant(name: "Long name fern")
+        plant.tags = [tag]
+        context.insert(plant)
+        try context.save()
+        // Whitespace collapses, case-insensitive reuse keeps one identity.
+        #expect(tag.name == PlantTag.trimmed(longName))
+        #expect(try PlantTagStore.tag(named: tag.name.uppercased(), context: context)?.id == tag.id)
+        // Filtering is by stable identity, not display length.
+        #expect(PlantCollection.tagged([plant], selectedTagIDs: [tag.id]).map(\.id) == [plant.id])
+    }
 }

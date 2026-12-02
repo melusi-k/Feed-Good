@@ -18,6 +18,9 @@ struct FeedGoodProfileButton: View {
     var body: some View {
         Button(action: showProfile) {
             Label("Profile", systemImage: "person.crop.circle")
+                // The toolbar shows the icon only; declare it so the title is
+                // not laid out and clipped at larger Dynamic Type sizes.
+                .labelStyle(.iconOnly)
         }
         .accessibilityIdentifier("profile.open")
     }

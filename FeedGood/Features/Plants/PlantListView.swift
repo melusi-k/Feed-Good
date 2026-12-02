@@ -82,6 +82,7 @@ struct PlantListView: View {
                                             if plantTags.isEmpty == false {
                                                 Text(plantTags.map(\.name).joined(separator: " · "))
                                                     .font(.caption)
+                                                    .lineLimit(1)
                                                     .foregroundStyle(FeedGoodTheme.muted)
                                                     .accessibilityIdentifier("plants.tags.\(plant.name)")
                                             }

@@ -15,7 +15,8 @@ Link the issue and explain the user problem or outcome.
 - [ ] Build
 - [ ] Relevant unit tests
 - [ ] Relevant UI/integration tests
-- [ ] Accessibility and privacy considered
+- [ ] Accessibility impact assessed and verification recorded for user-facing changes (labels, Dynamic Type, touch targets, contrast, motion)
+- [ ] Privacy considered
 - [ ] Simulator/device verification recorded separately
 
 Commands and exact results:
