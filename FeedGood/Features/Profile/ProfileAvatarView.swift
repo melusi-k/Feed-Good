@@ -46,8 +46,12 @@ struct ProfileAvatarView: View {
                     .accessibilityIdentifier("profile.avatar.remove")
                 }
             } label: {
+                // A bare subheadline line is far under the 44pt minimum hit region the
+                // accessibility audit (and Apple's guidance) requires for a control.
                 Text(avatar == nil ? "Add profile picture" : "Change profile picture")
                     .font(.subheadline)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("profile.avatar.menu")
         }
