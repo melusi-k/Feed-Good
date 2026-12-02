@@ -1,0 +1,14 @@
+# UI test classes that run in the ios-validation-ui-shard job instead of ios-validation.
+# One FeedGoodUITests class per line. Every other test (unit tests and any UI class not
+# listed here, including new ones) runs in ios-validation.
+NavigationHeaderUITests
+NavigationMotionProofUITests
+PlantStoryUITests
+CareRoutineReviewUITests
+CareRoutineUITests
+PlantChangeUITests
+JournalUITests
+JournalMilestoneUITests
+PlantCollectionUITests
+OnboardingUITests
+ProfileUITests
