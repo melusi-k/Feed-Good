@@ -123,7 +123,10 @@ final class PlantStoryUITests: XCTestCase {
         let delete = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "story.checkIn.delete.")).firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
-        app.buttons.matching(identifier: "Delete check-in").element(boundBy: 1).tap()
+        // Tap the confirmation's own Delete button. The row's Delete button shares this
+        // label and stays in the tree behind the popover, so an index into all matches
+        // lands on the covered row button on iOS 26.
+        app.popovers.buttons["Delete check-in"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 2))
     }
 
