@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      actions: read
     env:
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
@@ -69,11 +70,20 @@ jobs:
             xcrun simctl list devices available
             exit 1
           fi
+          # The UI classes in scripts/ci/ui-shard-classes.txt run in the parallel
+          # "UI test shard" job; this job runs everything else, so any class not
+          # listed there still runs here.
+          SKIP_ARGS=()
+          while IFS= read -r cls; do
+            [ -z "$cls" ] && continue
+            SKIP_ARGS+=("-skip-testing:FeedGoodUITests/${cls}")
+          done < <(grep -v '^#' scripts/ci/ui-shard-classes.txt)
           echo "Testing on simulator $SIMULATOR_ID"
           xcodebuild test \
             -project FeedGood.xcodeproj \
             -scheme FeedGood \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            "${SKIP_ARGS[@]}" \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Archive for iOS devices
@@ -126,6 +136,34 @@ jobs:
             echo "| Package | $IPA_NAME (unsigned) |"
             echo "| App icon | Included in Assets.car |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Require the UI test shard to pass
+        if: github.event_name == 'push' || inputs.run_tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The sharded UI classes run in the "UI test shard" job of this same
+          # run. Do not publish an IPA unless that job succeeded.
+          for _ in $(seq 1 120); do
+            RESULT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.name == "UI test shard")] | first | .conclusion // "pending"')"
+            case "$RESULT" in
+              success)
+                echo "UI test shard succeeded."
+                exit 0
+                ;;
+              pending|null|"")
+                echo "Waiting for the UI test shard (state: ${RESULT:-unknown})..."
+                sleep 15
+                ;;
+              *)
+                echo "::error::UI test shard did not succeed (result: $RESULT)."
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::Timed out waiting for the UI test shard."
+          exit 1
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v7
@@ -192,3 +230,53 @@ jobs:
             --prerelease \
             --latest=false
           echo "Published pre-release $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  ui-test-shard:
+    name: UI test shard
+    if: github.event_name == 'push' || inputs.run_tests
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Select stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate iOS app icon
+        run: bash scripts/generate-app-icon.sh
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Run the sharded UI test classes
+        run: |
+          TEST_ARGS=()
+          while IFS= read -r cls; do
+            [ -z "$cls" ] && continue
+            TEST_ARGS+=("-only-testing:FeedGoodUITests/${cls}")
+          done < <(grep -v '^#' scripts/ci/ui-shard-classes.txt)
+          if [ "${#TEST_ARGS[@]}" -eq 0 ]; then
+            echo "No UI shard classes are listed."
+            exit 1
+          fi
+          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && length($2) == 36 { print $2; exit }')"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No available iPhone simulator was found on this runner."
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "Testing on simulator $SIMULATOR_ID"
+          xcodebuild test \
+            -project FeedGood.xcodeproj \
+            -scheme FeedGood \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            "${TEST_ARGS[@]}" \
+            CODE_SIGNING_ALLOWED=NO
