@@ -12,10 +12,29 @@ struct PlantCheckInEditor: View {
     let plant: Plant
     var checkIn: PlantCheckIn?
 
-    @State private var draft = PlantCheckInDraft()
+    @State private var draft: PlantCheckInDraft
     @State private var photoItem: PhotosPickerItem?
     @State private var importingPhoto = false
+    /// Bumped on every photo pick or removal so a slow import can never restore a
+    /// photo the person has since replaced or removed.
+    @State private var photoImportGeneration = 0
     @State private var errorMessage: String?
+
+    init(plant: Plant, checkIn: PlantCheckIn? = nil) {
+        self.plant = plant
+        self.checkIn = checkIn
+        // Seed the draft once from the inputs. Unknown future sign IDs remain visible
+        // in the story as a neutral label, and editing them is withheld there so an
+        // edit can't silently discard them.
+        _draft = State(initialValue: checkIn.map {
+            PlantCheckInDraft(
+                observedAt: $0.observedAt,
+                signs: $0.signs,
+                note: $0.note,
+                photoData: $0.photoData
+            )
+        } ?? PlantCheckInDraft())
+    }
 
     var body: some View {
         NavigationStack {
@@ -105,29 +124,25 @@ struct PlantCheckInEditor: View {
                         .accessibilityIdentifier("checkIn.save")
                 }
             }
-            .onAppear {
-                if let checkIn {
-                    // Unknown future sign IDs remain visible in the story as a neutral
-                    // label. Do not offer an edit that would silently discard them.
-                    draft = PlantCheckInDraft(
-                        observedAt: checkIn.observedAt,
-                        signs: checkIn.signs,
-                        note: checkIn.note,
-                        photoData: checkIn.photoData
-                    )
-                }
-            }
             .onChange(of: photoItem) { _, item in
-                guard let item else { return }
+                photoImportGeneration += 1
+                guard let item else {
+                    importingPhoto = false
+                    return
+                }
+                let generation = photoImportGeneration
                 importingPhoto = true
                 Task { @MainActor in
-                    defer { importingPhoto = false }
+                    defer { if generation == photoImportGeneration { importingPhoto = false } }
                     do {
                         guard let data = try await item.loadTransferable(type: Data.self) else {
                             throw PlantPhotoError.unreadableImage
                         }
-                        draft.photoData = try PlantPhotoService.prepareForStorage(data)
+                        let prepared = try PlantPhotoService.prepareForStorage(data)
+                        guard generation == photoImportGeneration else { return }
+                        draft.photoData = prepared
                     } catch {
+                        guard generation == photoImportGeneration else { return }
                         errorMessage = "Couldn't use that photo. Your previous photo is kept. Try another."
                     }
                 }
