@@ -52,19 +52,39 @@ struct ProfileAvatarView: View {
             .accessibilityIdentifier("profile.avatar.menu")
         }
         .onChange(of: photosItem) { _, item in loadPicked(item) }
-        .confirmationDialog(
-            "Remove profile picture?",
-            isPresented: $confirmRemove,
-            titleVisibility: .visible
-        ) {
-            Button("Remove picture", role: .destructive) { removeAvatar() }
-                .accessibilityIdentifier("profile.avatar.remove.confirm")
-            // iOS 26 hides .cancel-role buttons in confirmation dialogs by design
-            // (dismissal runs the cancel action). A plain button keeps Cancel visible.
-            Button("Cancel") { confirmRemove = false }
-                .accessibilityIdentifier("profile.avatar.remove.cancel")
-        } message: {
-            Text("The picture is deleted from this device. This cannot be undone.")
+        // iOS 26 renders a confirmationDialog as a popover whose rows nest every
+        // action twice in the accessibility tree under the same identifier (and
+        // never render .cancel-role actions). A small sheet keeps exactly one
+        // accessible element per action and keeps Cancel visible; swiping it
+        // away cancels too, so the saved picture is always kept unless Remove
+        // is tapped.
+        .sheet(isPresented: $confirmRemove) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Text("Remove profile picture?")
+                        .font(.headline)
+                    Text("The picture is deleted from this device. This cannot be undone.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button(role: .destructive) {
+                        confirmRemove = false
+                        removeAvatar()
+                    } label: {
+                        Text("Remove picture")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .accessibilityIdentifier("profile.avatar.remove.confirm")
+                    Button("Cancel") { confirmRemove = false }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("profile.avatar.remove.cancel")
+                }
+                .padding()
+            }
+            .presentationDetents([.height(280)])
+            .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showCamera) {
             CameraPicker(
