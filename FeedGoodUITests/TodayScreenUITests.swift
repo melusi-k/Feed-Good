@@ -77,7 +77,13 @@ final class TodayScreenUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        app.tabBars.buttons["Settings"].tap()
+        // A cold simulator can report the tab bar button before it is hittable;
+        // tapping then computes hit point {-1, -1} and silently no-ops (seen in CI).
+        let settingsTab = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settingsTab.waitForExistence(timeout: 10))
+        let tabHittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: settingsTab)
+        XCTAssertEqual(XCTWaiter().wait(for: [tabHittable], timeout: 10), .completed)
+        settingsTab.tap()
         let appearancePicker = app.descendants(matching: .any)["settings.appearance"]
         XCTAssertTrue(appearancePicker.waitForExistence(timeout: 5))
 
