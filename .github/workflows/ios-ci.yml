@@ -279,6 +279,9 @@ jobs:
               203)
                 TEST_ARGS+=("-only-testing:FeedGoodTests/PlantModelTests/plantKeepsProvidedDetails")
                 ;;
+              205)
+                TEST_ARGS+=("-only-testing:FeedGoodUITests/ActivationJourneyUITests")
+                ;;
               200)
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/AccessibilityAuditUITests")
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/ProfileAvatarUITests")
