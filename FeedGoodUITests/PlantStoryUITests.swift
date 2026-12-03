@@ -130,4 +130,50 @@ final class PlantStoryUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 2))
     }
 
+
+    func testObservationCanBeRecordedFromToday() {
+        let app = XCUIApplication()
+        app.launchArguments = ["FEEDGOOD_UI_TESTING"]
+        app.launch()
+        app.tabBars.buttons["My Plants"].tap()
+        app.buttons["plants.add"].tap()
+        let name = app.textFields["plants.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Today fern")
+        app.buttons["plants.save"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["plants.row.Today fern"].waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Today"].tap()
+        let entry = app.buttons["today.observation"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            if entry.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(entry.isHittable, "The observation entry should be visible before tapping.")
+        entry.tap()
+
+        // One active plant skips the plant choice and opens the shared editor.
+        let yellowing = app.descendants(matching: .any)["checkIn.sign.yellowing"].firstMatch
+        XCTAssertTrue(yellowing.waitForExistence(timeout: 5))
+        yellowing.tap()
+        app.buttons["checkIn.save"].tap()
+        XCTAssertTrue(app.buttons["checkIn.save"].waitForNonExistence(timeout: 5), "The editor should dismiss after saving.")
+
+        app.tabBars.buttons["My Plants"].tap()
+        let row = app.descendants(matching: .any)["plants.row.Today fern"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let journalButton = app.buttons["plantDetail.journal"]
+        XCTAssertTrue(journalButton.waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            if journalButton.isHittable { break }
+            app.swipeUp()
+        }
+        journalButton.tap()
+        app.buttons["journal.story"].tap()
+        XCTAssertTrue(app.staticTexts["Plant check-in · observation"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Yellowing"].exists)
+    }
 }
