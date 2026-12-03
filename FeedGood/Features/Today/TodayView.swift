@@ -75,6 +75,7 @@ struct TodayView: View {
     @Query(sort: \CareTask.dueDate) private var careTasks: [CareTask]
     @Binding var selectedTab: AppTab
     @State private var showingAddPlant = false
+    @State private var showingObservation = false
     @State private var completing: TodayCareItem?
     @State private var careError: String?
     @State private var navigationPath: [UUID] = []
@@ -99,6 +100,7 @@ struct TodayView: View {
                     dailyThought
                     careCheckIn
                     myGarden
+                    observationEntry
                     journalPrompt
                     gardenReflection
                     footer
@@ -129,6 +131,9 @@ struct TodayView: View {
             .feedGoodHeader("Feed Good", tab: .today)
             .sheet(isPresented: $showingAddPlant) {
                 AddPlantView()
+            }
+            .sheet(isPresented: $showingObservation) {
+                TodayObservationFlow(plants: activePlants)
             }
             .confirmationDialog(
                 "Record care",
@@ -449,6 +454,43 @@ struct TodayView: View {
         .buttonStyle(FeedGoodPressStyle())
     }
 
+    private var activePlants: [Plant] { plants.filter { $0.archivedAt == nil } }
+
+    /// A quiet way to record something noticed about a plant. It opens the same
+    /// structured check-in editor as the plant profile and never touches care.
+    @ViewBuilder private var observationEntry: some View {
+        if !activePlants.isEmpty {
+            Button {
+                showingObservation = true
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "eye")
+                        .font(.system(size: 18, weight: .light))
+                        .foregroundStyle(FeedGoodTheme.leaf)
+                        .frame(width: 44, height: 44)
+                        .background(FeedGoodTheme.mist, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Noticed something?")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(FeedGoodTheme.soil)
+                        Text("Record what you see. It stays separate from your care routine.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(FeedGoodTheme.muted)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(FeedGoodTheme.leaf)
+                }
+                .padding(13)
+                .background(FeedGoodTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .buttonStyle(FeedGoodPressStyle())
+            .accessibilityIdentifier("today.observation")
+        }
+    }
+
     private var journalPrompt: some View {
         RecentJournalView(selectedTab: $selectedTab)
     }
@@ -500,5 +542,50 @@ private struct CareCompleteButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.75 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+
+/// Chooses an active plant, then hands over to the shared check-in editor. A
+/// single active plant skips the choice. Plain Buttons keep this reliable on iOS 26.
+private struct TodayObservationFlow: View {
+    @Environment(\.dismiss) private var dismiss
+    let plants: [Plant]
+    @State private var chosen: Plant?
+
+    init(plants: [Plant]) {
+        self.plants = plants
+        _chosen = State(initialValue: plants.count == 1 ? plants.first : nil)
+    }
+
+    var body: some View {
+        if let chosen {
+            PlantCheckInEditor(plant: chosen)
+        } else {
+            NavigationStack {
+                List(plants) { plant in
+                    Button {
+                        chosen = plant
+                    } label: {
+                        HStack {
+                            Text(plant.name).foregroundStyle(FeedGoodTheme.soil)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(FeedGoodTheme.muted)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("today.observation.plant.\(plant.name)")
+                }
+                .navigationTitle("Which plant?")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                }
+            }
+        }
     }
 }
