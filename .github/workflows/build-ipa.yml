@@ -275,8 +275,28 @@ jobs:
           fi
           echo "Testing on simulator $SIMULATOR_ID"
           xcodebuild test \
+            -resultBundlePath TestResults.xcresult \
             -project FeedGood.xcodeproj \
             -scheme FeedGood \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             "${TEST_ARGS[@]}" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Export UI shard test attachments
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path TestAttachments
+          fi
+
+      - name: Keep UI shard test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-shard-test-results
+          path: |
+            TestResults.xcresult
+            TestAttachments
+          if-no-files-found: ignore
+          retention-days: 7
