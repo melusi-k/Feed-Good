@@ -10,6 +10,7 @@ The rule for every merge to `main`. It is the owner's policy, not a description 
 4. Version and build number are computed from the run, never typed by hand. A deliberate version is possible but is the exception, not the path.
 5. Releases publish as pre-releases by default, so the newest build never pins itself as Latest ahead of the next one.
 6. When a release covers an owed head, the record says which release and which head carried it.
+7. The release name and the attached build file are the same name, so a download identifies its build without opening anything. A release named feed-good-v<version> carries feed-good-v<version>.ipa, and no display label renames it on the way down.
 
 ## How this repository implements it
 
@@ -31,7 +32,11 @@ The required-check list is the set of checks that decide whether a head is verif
 
 ### The release record
 
-Each release is a pre-release tagged `build-<run_number>`, published with `--prerelease --latest=false`, so the newest build never pins itself as Latest. Its notes name the head it was built from, the run that verified it, and which checks were green. Its title carries the version, the build number and the feature.
+Each release is a pre-release tagged `build-<run_number>`, published with `--prerelease --latest=false`, so the newest build never pins itself as Latest.
+
+The release name is `feed-good-v<version>`, where the version is the stamped marketing version, and the attached build file is `feed-good-v<version>.ipa`. The stamped version carries the run's build number, so the name alone identifies the build. The run refuses to publish if the packaged file and the release name do not match, and the notes name both without relabelling the file.
+
+Its notes also name the head it was built from, the run that verified it, which checks were green, and the main feature.
 
 ### Release debt
 
