@@ -1,14 +1,19 @@
 name: Build IPA
 
+# Every merge to main publishes a pre-release from the run that verified it.
+# See docs/ci/RELEASE_POLICY.md. A head whose run failed or was cut by capacity
+# still owes a release: dispatch this workflow with owed_sha set to that head,
+# and the release it publishes closes the debt issue that names it.
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
-      run_tests:
-        description: Run the iOS unit tests before packaging
-        type: boolean
-        default: true
+      owed_sha:
+        description: Full commit SHA of a main head that owes a release
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -21,16 +26,22 @@ jobs:
   build-ipa:
     name: Archive and package Feed Good IPA
     runs-on: macos-26
-    timeout-minutes: 45
+    # The build and tests take most of this, then the job waits for the rest of
+    # the head's required checks before it publishes anything.
+    timeout-minutes: 75
     permissions:
       contents: write
       actions: read
+      issues: write
     env:
       BUILD_NUMBER: ${{ github.run_number }}
+      RELEASE_HEAD: ${{ inputs.owed_sha || github.sha }}
+      OWED_HEAD: ${{ github.event_name == 'workflow_dispatch' && inputs.owed_sha != '' }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASE_HEAD }}
           fetch-depth: 0
 
       - name: Select stable Xcode
@@ -52,17 +63,17 @@ jobs:
           # end. A stamped build has no bundled notes of its own, so What's New
           # presents the newest bundled release's notes (ReleaseNotes
           # entryForPresentation). A product release sets MARKETING_VERSION
-          # deliberately and bundles its notes before shipping.
+          # deliberately and bundles its notes before shipping; that is the
+          # exception, not the path.
           VERSION="$(echo "$BASE_VERSION" | cut -d. -f1-2).$BUILD_NUMBER"
           sed -i '' -E "s/^(    MARKETING_VERSION: ).*/\1\"$VERSION\"/; s/^(    CURRENT_PROJECT_VERSION: ).*/\1\"$BUILD_NUMBER\"/" project.yml
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "IPA_NAME=FeedGood-$VERSION-build$BUILD_NUMBER.ipa" >> "$GITHUB_ENV"
           xcodegen generate
           xcodebuild -version
-          echo "Building Feed Good $VERSION ($BUILD_NUMBER)"
+          echo "Building Feed Good $VERSION ($BUILD_NUMBER) from $(git rev-parse --short HEAD)"
 
       - name: Run automated tests
-        if: github.event_name == 'push' || inputs.run_tests
         run: |
           SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && length($2) == 36 { print $2; exit }')"
           if [ -z "$SIMULATOR_ID" ]; then
@@ -135,10 +146,18 @@ jobs:
             echo "| Bundle ID | $BUNDLE_ID |"
             echo "| Package | $IPA_NAME (unsigned) |"
             echo "| App icon | Included in Assets.car |"
+            echo "| Source head | $RELEASE_HEAD |"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: FeedGood-IPA-${{ github.run_number }}
+          path: dist/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Require the UI test shard to pass
-        if: github.event_name == 'push' || inputs.run_tests
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -165,24 +184,88 @@ jobs:
           echo "::error::Timed out waiting for the UI test shard."
           exit 1
 
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: FeedGood-IPA-${{ github.run_number }}
-          path: dist/*.ipa
-          if-no-files-found: error
-          retention-days: 30
+      - name: Refuse to publish an older head in place of a newer one
+        env:
+          SHA: ${{ env.RELEASE_HEAD }}
+        run: |
+          set -euo pipefail
+          TIP="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          echo "MAIN_TIP=$TIP" >> "$GITHUB_ENV"
+          if [ "$SHA" = "$TIP" ]; then
+            echo "Publishing the current main head ${SHA}."
+            exit 0
+          fi
+          if [ "$OWED_HEAD" = "true" ]; then
+            echo "::notice::This is an owed head. Publishing ${SHA} while main is at ${TIP}; the release says so."
+            exit 0
+          fi
+          echo "::error::main has moved to ${TIP}. Refusing to publish ${SHA} as this head's release; it is not the current head."
+          exit 1
+
+      - name: Require a green run of every required check on this head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ env.RELEASE_HEAD }}
+        run: |
+          set -euo pipefail
+          # The required checks that decide whether this head is verified. This
+          # run supplies the Build IPA result itself; the rest are separate
+          # workflow runs on the same SHA and are never assumed.
+          REQUIRED=("iOS CI" "Thread Sanitizer" "Review rules")
+          DEADLINE=$((SECONDS + 1800))
+          while :; do
+            RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${SHA}&per_page=100")"
+            pending=()
+            missing=()
+            for name in "${REQUIRED[@]}"; do
+              state="$(printf '%s' "$RUNS" | jq -r --arg n "$name" '
+                [.workflow_runs[] | select(.name == $n)] as $runs
+                | if ($runs | length) == 0 then "not started"
+                  elif any($runs[]; .conclusion == "success") then "green"
+                  elif any($runs[]; .status != "completed") then "running"
+                  else "red" end')"
+              case "$state" in
+                green) ;;
+                running|"not started") pending+=("${name}: ${state}") ;;
+                *) missing+=("${name}: ${state}") ;;
+              esac
+            done
+            if [ "${#missing[@]}" -eq 0 ] && [ "${#pending[@]}" -eq 0 ]; then
+              echo "Every required check has a green run on ${SHA}."
+              exit 0
+            fi
+            if [ "${#missing[@]}" -gt 0 ]; then
+              echo "::error::No green run on ${SHA} for ${missing[*]}. A release is never published from an unverified head."
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$DEADLINE" ]; then
+              echo "::error::Timed out waiting for the required checks on ${SHA}: ${pending[*]}"
+              exit 1
+            fi
+            echo "Waiting for the required checks on ${SHA}: ${pending[*]}"
+            sleep 20
+          done
 
       - name: Publish pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TESTS_RAN: ${{ github.event_name == 'push' || inputs.run_tests }}
+          SHA: ${{ env.RELEASE_HEAD }}
         run: |
           set -euo pipefail
+          # Re-read the tip now, not when this run started: main can move while
+          # the required checks are still finishing.
+          MAIN_TIP="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          export MAIN_TIP
+          if [ "$SHA" != "$MAIN_TIP" ] && [ "$OWED_HEAD" != "true" ]; then
+            echo "::error::main moved to ${MAIN_TIP} while this run waited. Refusing to publish ${SHA} as this head's release."
+            exit 1
+          fi
           TAG="build-$BUILD_NUMBER"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::notice::Release $TAG already exists; leaving it unchanged"
+            echo "RELEASE_EXISTED=true" >> "$GITHUB_ENV"
             exit 0
           fi
           SHORT=$(git rev-parse --short HEAD)
@@ -194,11 +277,6 @@ jobs:
             git log -1 --format='%s' > build/changes.txt
           fi
           FEATURE=$(head -1 build/changes.txt | sed -E 's/ \(#[0-9]+\)$//')
-          if [ "$TESTS_RAN" = "true" ]; then
-            TESTS="The unit tests ran in this build and passed."
-          else
-            TESTS="The unit tests were skipped in this build."
-          fi
           {
             echo "Main feature: $FEATURE"
             echo
@@ -219,27 +297,55 @@ jobs:
             echo "3. Force-quit and reopen the app, then confirm your changes are still there."
             echo "4. Repeat the main screens in light and dark appearance."
             echo
+            if [ "$OWED_HEAD" = "true" ] && [ "$SHA" != "$MAIN_TIP" ]; then
+              echo "## Release debt"
+              echo
+              echo "This release pays the release owed for head \`$SHA\` ($SHORT). That head's first Build IPA run did not publish, so it owed a release; this build is that head, published after it was verified. main has since moved to \`$(git rev-parse --short "$MAIN_TIP")\`, so this is not a release of the current head."
+              echo
+            fi
             echo "## Build evidence"
             echo
-            echo "Source: $SHORT. Build IPA run: $RUN_URL. $TESTS The IPA contents were checked (bundle ID, version, build number, arm64). Automated success is not physical-device acceptance; this IPA has not been installed or device-tested."
+            echo "Head: \`$SHA\` ($SHORT). Build IPA run: $RUN_URL. The unit tests ran in this build and passed, the UI test shard passed, and iOS CI, Thread Sanitizer and Review rules all have a green run on this exact head. The IPA contents were checked (bundle ID, version, build number, arm64). Automated success is not physical-device acceptance; this IPA has not been installed or device-tested."
           } > build/release-notes.md
           gh release create "$TAG" "dist/$IPA_NAME" \
-            --target "$GITHUB_SHA" \
+            --target "$SHA" \
             --title "Feed Good $APP_VERSION (build $BUILD_NUMBER): $FEATURE" \
             --notes-file build/release-notes.md \
             --prerelease \
             --latest=false
-          echo "Published pre-release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published pre-release $TAG from $SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Close the release debt this release paid
+        if: env.OWED_HEAD == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ env.RELEASE_HEAD }}
+        run: |
+          set -euo pipefail
+          SHORT="${SHA:0:7}"
+          TITLE="Release owed for ${SHORT}"
+          ISSUE=$(gh issue list --state open --label release-debt --limit 100 --json number,title \
+            --jq "[.[] | select(.title == \"${TITLE}\")] | first | .number // empty")
+          if [ -z "$ISSUE" ]; then
+            echo "::notice::No open debt issue titled '${TITLE}'; nothing to close."
+            exit 0
+          fi
+          gh issue comment "$ISSUE" --body "Paid by release ${RELEASE_TAG} from head \`${SHA}\` in run ${RUN_URL}."
+          gh issue close "$ISSUE" --reason completed
+          echo "Closed release debt #${ISSUE} with release ${RELEASE_TAG}." >> "$GITHUB_STEP_SUMMARY"
 
   ui-test-shard:
     name: UI test shard
-    if: github.event_name == 'push' || inputs.run_tests
     runs-on: macos-26
     timeout-minutes: 45
+    env:
+      RELEASE_HEAD: ${{ inputs.owed_sha || github.sha }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASE_HEAD }}
           fetch-depth: 0
 
       - name: Select stable Xcode
