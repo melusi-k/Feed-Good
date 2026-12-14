@@ -68,7 +68,9 @@ jobs:
           VERSION="$(echo "$BASE_VERSION" | cut -d. -f1-2).$BUILD_NUMBER"
           sed -i '' -E "s/^(    MARKETING_VERSION: ).*/\1\"$VERSION\"/; s/^(    CURRENT_PROJECT_VERSION: ).*/\1\"$BUILD_NUMBER\"/" project.yml
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "IPA_NAME=FeedGood-$VERSION-build$BUILD_NUMBER.ipa" >> "$GITHUB_ENV"
+          # The release name and the attached file are the same name, so a
+          # download identifies its build without opening anything.
+          echo "IPA_NAME=feed-good-v$VERSION.ipa" >> "$GITHUB_ENV"
           xcodegen generate
           xcodebuild -version
           echo "Building Feed Good $VERSION ($BUILD_NUMBER) from $(git rev-parse --short HEAD)"
@@ -136,6 +138,7 @@ jobs:
           [ -x "$APP/$EXECUTABLE" ] || { echo "::error::App executable missing"; exit 1; }
           lipo -archs "$APP/$EXECUTABLE" | grep -q arm64 || { echo "::error::IPA does not contain arm64"; exit 1; }
           [ -s "$APP/Assets.car" ] || { echo "::error::Compiled asset catalog missing"; exit 1; }
+          [ "$IPA_NAME" = "feed-good-v$VERSION.ipa" ] || { echo "::error::The packaged file is not named after the release: $IPA_NAME"; exit 1; }
           {
             echo "### Feed Good IPA"
             echo
@@ -262,6 +265,7 @@ jobs:
             exit 1
           fi
           TAG="build-$BUILD_NUMBER"
+          NAME="feed-good-v$APP_VERSION"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::notice::Release $TAG already exists; leaving it unchanged"
@@ -278,6 +282,8 @@ jobs:
           fi
           FEATURE=$(head -1 build/changes.txt | sed -E 's/ \(#[0-9]+\)$//')
           {
+            echo "Release: ${NAME}. File: ${IPA_NAME}. The release name and the attached build file are the same name, so a download identifies its build without opening anything."
+            echo
             echo "Main feature: $FEATURE"
             echo
             echo "Changes in this build, newest first, taken from the commit titles since the previous build."
@@ -307,9 +313,10 @@ jobs:
             echo
             echo "Head: \`$SHA\` ($SHORT). Build IPA run: $RUN_URL. The unit tests ran in this build and passed, the UI test shard passed, and iOS CI, Thread Sanitizer and Review rules all have a green run on this exact head. The IPA contents were checked (bundle ID, version, build number, arm64). Automated success is not physical-device acceptance; this IPA has not been installed or device-tested."
           } > build/release-notes.md
+          [ "$IPA_NAME" = "${NAME}.ipa" ] || { echo "::error::Release name ${NAME} does not match the attached file ${IPA_NAME}"; exit 1; }
           gh release create "$TAG" "dist/$IPA_NAME" \
             --target "$SHA" \
-            --title "Feed Good $APP_VERSION (build $BUILD_NUMBER): $FEATURE" \
+            --title "$NAME" \
             --notes-file build/release-notes.md \
             --prerelease \
             --latest=false
