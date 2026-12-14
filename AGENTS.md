@@ -98,4 +98,5 @@ Review in this triage order: broad invalidation first, then unstable identity, t
 - The required check is `build-and-test` from `ios-ci.yml`: it must pass on the exact PR head. No merge-over-red, no retries of a green check to farm a different result, no weakening a test to make CI pass.
 - Keep PRs small and single-purpose. Do not touch files that another open PR touches without coordinating first.
 - The project file is generated; if you change `project.yml`, the CI regenerates it, so commit only `project.yml`, never `FeedGood.xcodeproj`.
+- Every merge to `main` publishes a pre-release from the run that verified it, gated on a green run of iOS CI, Thread Sanitizer and Review rules on that exact head. A head whose run failed or was cut owes a release: a `release-debt` issue names the head and the run, and dispatching Build IPA with `owed_sha` pays it. See [docs/ci/RELEASE_POLICY.md](docs/ci/RELEASE_POLICY.md).
 - Secrets, credentials, and signing material never go in the repo. The IPA workflow currently packages an unsigned IPA; signing and sideloading are separate from CI packaging.
