@@ -1,0 +1,61 @@
+name: Release debt
+
+# A main head whose Build IPA run failed or was cut by capacity still owes a
+# release. This workflow records that debt in the open so the head never
+# disappears from the release history silently: the issue names the head, the
+# run, why it owes, and what pays it. It is closed only when that exact head's
+# release publishes, never by a later push to main.
+#
+# Policy: docs/ci/RELEASE_POLICY.md
+
+on:
+  workflow_run:
+    workflows: ["Build IPA"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  record-debt:
+    name: Record the release debt
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Open or update the debt issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          SHORT="${SHA:0:7}"
+          TITLE="Release owed for ${SHORT}"
+          gh label create release-debt --color B60205 \
+            --description "A main head that owes a release" >/dev/null 2>&1 || true
+          EXISTING=$(gh issue list --state open --label release-debt --limit 100 --json number,title \
+            --jq "[.[] | select(.title == \"${TITLE}\")] | first | .number // empty")
+          {
+            echo "**This head owes a release.**"
+            echo
+            echo "- Head: \`${SHA}\`"
+            echo "- Build IPA run: ${RUN_URL} (run #${RUN_NUMBER}, attempt ${RUN_ATTEMPT}) ended **${CONCLUSION}**."
+            echo "- Why it owes: every merge to main publishes a pre-release from the run that verified it. This run did not publish, so \`${SHORT}\` has no release."
+            echo "- What pays it: run **Build IPA** from the Actions tab with \`owed_sha\` set to \`${SHA}\`. That builds this exact head, re-checks that iOS CI, Thread Sanitizer and Review rules are green on it, publishes the pre-release, and closes this issue naming the release tag, the head and the run."
+            echo "- This issue stays open until then. A later push to main does not close it, and the debt is never skipped."
+            echo
+            echo "Policy: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/ci/RELEASE_POLICY.md"
+          } > debt.md
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body-file debt.md
+            echo "Updated release debt #${EXISTING} for ${SHA}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh issue create --title "$TITLE" --label release-debt --body-file debt.md
+            echo "Opened release debt for ${SHA}." >> "$GITHUB_STEP_SUMMARY"
+          fi
