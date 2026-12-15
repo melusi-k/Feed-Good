@@ -12,6 +12,21 @@ on:
   workflow_run:
     workflows: ["Build IPA"]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      owed_sha:
+        description: Full commit SHA of the head that owes a release
+        type: string
+        required: true
+      run_url:
+        description: Link to the Build IPA run that did not publish
+        type: string
+        required: true
+      conclusion:
+        description: How that run ended
+        type: string
+        required: false
+        default: failure
 
 permissions:
   contents: read
@@ -21,18 +36,21 @@ permissions:
 jobs:
   record-debt:
     name: Record the release debt
-    if: github.event.workflow_run.conclusion != 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Open or update the debt issue
         env:
+          # gh needs to know the repository: this job has no checkout, so there
+          # is no git remote for it to infer one from.
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
-          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
-          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          SHA: ${{ inputs.owed_sha || github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ inputs.run_url || github.event.workflow_run.html_url }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number || 'unknown' }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 'unknown' }}
+          CONCLUSION: ${{ inputs.conclusion || github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
           SHORT="${SHA:0:7}"
