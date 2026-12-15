@@ -201,6 +201,9 @@ jobs:
               209)
                 TEST_ARGS+=("-only-testing:FeedGoodTests/PlantModelTests/plantKeepsProvidedDetails")
                 ;;
+              212)
+                TEST_ARGS+=("-only-testing:FeedGoodTests/PlantModelTests/plantKeepsProvidedDetails")
+                ;;
               187)
                 TEST_ARGS+=("-only-testing:FeedGoodTests/PlantStoryTests")
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/PlantStoryUITests/testPlantCheckInCanBeCapturedEditedAndDeletedFromStory")
@@ -345,6 +348,53 @@ jobs:
           if [ -d TestResults.xcresult ]; then
             xcrun xcresulttool export attachments --path TestResults.xcresult --output-path TestAttachments
           fi
+      - name: Report the failing UI shard tests
+        if: failure()
+        continue-on-error: true
+        run: |
+          # A shard failure has to be diagnosable from the log alone: print the
+          # failing tests, their messages, and the accessibility hierarchy XCTest
+          # captured at the failure, instead of leaving that only inside a large
+          # xcresult artifact. This reports; it does not retry or change a test.
+          if [ ! -d TestResults.xcresult ]; then
+            echo "No xcresult was produced; nothing to report."
+            exit 0
+          fi
+          mkdir -p FailureDetail
+          xcrun xcresulttool get test-results tests --path TestResults.xcresult --format json > FailureDetail/tests.json 2>/dev/null || true
+          if [ -s FailureDetail/tests.json ]; then
+            python3 - <<'PY' || true
+          import json
+          with open("FailureDetail/tests.json") as handle:
+              tree = json.load(handle)
+
+          def walk(node, depth=0):
+              name = node.get("name") or node.get("nodeIdentifier") or ""
+              result = node.get("result") or ""
+              if result and result not in ("Passed", "Expected Failure"):
+                  print(f"{'  ' * depth}{name}: {result}")
+              for child in node.get("children") or []:
+                  walk(child, depth + 1)
+
+          for top in tree.get("testNodes") or []:
+              walk(top)
+          PY
+          fi
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path FailureDetail/attachments >/dev/null 2>&1 || true
+          find FailureDetail/attachments -type f 2>/dev/null | sort | while IFS= read -r file; do
+            case "$file" in
+              *.txt|*.log|*.json)
+                echo "::group::$file"
+                head -c 20000 "$file" || true
+                echo
+                echo "::endgroup::"
+                ;;
+              *)
+                echo "Attachment: $file"
+                ;;
+            esac
+          done
+
       - name: Keep test evidence
         if: always()
         uses: actions/upload-artifact@v7
