@@ -77,6 +77,7 @@ xcodebuild test -project FeedGood.xcodeproj -scheme FeedGood -destination 'platf
 - [Feature PRDs](docs/PRDS/README.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
+- [Release policy](docs/ci/RELEASE_POLICY.md)
 
 ## Delivery principles
 
