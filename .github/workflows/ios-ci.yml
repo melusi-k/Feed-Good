@@ -201,6 +201,9 @@ jobs:
               209)
                 TEST_ARGS+=("-only-testing:FeedGoodTests/PlantModelTests/plantKeepsProvidedDetails")
                 ;;
+              211)
+                TEST_ARGS+=("-only-testing:FeedGoodTests/PlantModelTests/plantKeepsProvidedDetails")
+                ;;
               187)
                 TEST_ARGS+=("-only-testing:FeedGoodTests/PlantStoryTests")
                 TEST_ARGS+=("-only-testing:FeedGoodUITests/PlantStoryUITests/testPlantCheckInCanBeCapturedEditedAndDeletedFromStory")
