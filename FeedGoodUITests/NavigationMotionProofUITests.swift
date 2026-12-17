@@ -78,6 +78,15 @@ final class NavigationMotionProofUITests: XCTestCase {
         header(app, "Motion fern")
         print("DIAG-POST navbars=" + app.navigationBars.allElementsBoundByIndex.map { "[" + $0.identifier + "|" + $0.label + "]" }.joined(separator: ","))
         print("DIAG-POST careNav=" + String(app.navigationBars["Care routine"].exists) + " fernNav=" + String(app.navigationBars["Motion fern"].exists) + " fernText=" + String(app.staticTexts["Motion fern"].firstMatch.exists))
+        // The swipe has to have changed the screen, not just moved a label. The
+        // header helper above matches any label "Motion fern" inside the bars, and
+        // the back button on Care routine carries exactly that label, so it can
+        // pass while the push is still on screen. These assertions cannot: they
+        // name the plant detail's own navigation bar and require Care routine to
+        // be gone. No wait, no retry: this is the state the gesture must produce.
+        XCTAssertTrue(app.navigationBars["Motion fern"].exists, "The edge swipe should leave the plant detail on screen.")
+        XCTAssertFalse(app.navigationBars["Care routine"].exists, "The edge swipe should pop Care routine off the stack.")
+        XCTAssertTrue(app.buttons["plantDetail.care"].exists, "The plant detail's care link should be on screen after the swipe back.")
         mark("CLICK_BACK_FROM_PLANT_DETAIL")
         app.navigationBars.buttons["My Plants"].tap()
         header(app, "My Plants")
